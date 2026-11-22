@@ -353,20 +353,20 @@ Long before English came, long before India came, we already had our own kings. 
 
 But please understand this clearly:
 
-12 Daloi and 30 Syiem - This number is only BEFORE British came.
+12 Daloi and 30 Syiem - This number is only from 1970 below.
 
-Before British came, in Jaintia Hills we had 12 Daloi.
-Before British came, in Khasi Hills we had 30 Syiem.
+From 1970 below, in Jaintia Hills we had 12 Daloi.
+From 1970 below, in Khasi Hills we had 30 Syiem.
 
-That was before British. That is our old history.
+That was 1970 below. That is our old history.
 
-### Today, The Number Has Increased Through JHADC / KHADC
+### After That, The Number Increased Through JHADC / KHADC
 
-Today, the number of Daloi and Syiem is increased. It is not 12 and 30 anymore.
+After that, we got Khasi and Jaintia Autonomous District Council so the number of Daloi and Syiem increased through these two House. It is not 12 and 30 anymore.
 
 Why did it increase?
 
-Because today, our Daloi and Syiem are made through JHADC and KHADC.
+Because after that, our Daloi and Syiem are made through JHADC and KHADC.
 
 JHADC means Jaintia Hills Autonomous District Council.
 KHADC means Khasi Hills Autonomous District Council.
@@ -381,10 +381,10 @@ That is good. It means our tradition is still alive, still growing. It is not de
 
 So do not get confused:
 
-If old book says 12 Daloi and 30 Syiem - that book is talking about BEFORE British came.
+If an old book says 12 Daloi and 30 Syiem - that is only from 1970 below.
 If today you count, you will find more than 12 Daloi and more than 30 Syiem, because of JHADC and KHADC.
 
-Both are correct. One is old history, one is today.
+Both are correct. One is from 1970 below, one is today.
 
 ### What Does Daloi Do?
 
@@ -530,9 +530,9 @@ In the rest of the world, the son gets the property. But in our tribe, the son g
 
 He cannot stay in his mother's house. If he took the house, who would take care of his old parents when he goes away?
 
-And what about the elder daughters? When the elder daughters marry, they also move out to establish their own houses with their husbands (called "Iing Khun").
+And what about the elder daughters? When the elder daughters marry, they also move out to establish their own houses with their husbands (called "Mih Ïing").
 
-Only the youngest daughter stays in the ancestral home ("Ka Iing-Seng") forever. She is always there for the old mother and father.
+Only the youngest daughter stays in the ancestral home ("Ïing Trai") forever. She is always there for the old mother and father.
 
 ### Ka Khadduh Has Duty, Not Only Property
 
@@ -567,56 +567,176 @@ Share this article so our children will understand the sacred duty of Ka Khadduh
   },
   {
     id: 8,
-    title: 'U Lum Shyllong',
-    category: 'Sacred Mountains',
-    subtitle: 'The God Who Gave Shillong Its Name',
-    summary: 'The sacred mountain 1,965 metres above sea level and the legend of U Lei Shyllong born from Ka Lir at Bissi.',
-    heading: 'U Lum Shyllong - The God Who Gave Shillong Its Name',
-    content: `### What Is U Lum Shyllong?
+    title: 'U Kwai, U Tympew, Ka Shun Bad U Dumasla',
+    category: 'Legends & Culture',
+    subtitle: 'The Betel Nut, The Betel Leaf, The Lime And The Tobacco',
+    summary: 'In Rangjyrwit, a rich friend, a poor friend, and a thief became one — the sacred story of hospitality, honour (Burom), and equality in Kwai-Tympew.',
+    heading: 'U Kwai, U Tympew, Ka Shun Bad U Dumasla - The Betel Nut, The Betel Leaf, The Lime And The Tobacco',
+    content: `*Subtitle:* In a small village called Rangjyrwit, a rich friend, a poor friend, and a thief became one - and we still remember them every time we eat Kwai.
 
-U Lum Shyllong (Shillong Peak) is the highest peak in our Khasi Hills, standing tall at 1,965 metres (6,447 feet) above sea level.
+Long, long ago, when the world was still young, when the human heart was still full of kindness and honesty, and when neighbours still lived in love and brotherhood, there was a small village.
 
-From the peak, you can see the entire city of Shillong spreading below like a green bowl, the rolling hills of Meghalaya, and even the plains of Bangladesh on a clear bright day.
+Its name was *Rangjyrwit, in Nongkyndong.*
 
-It is not just a high mountain for sightseeing. To us, it is a sacred mountain and the abode of our guardian spirit.
+In that village, there lived two men who loved each other like brothers. Their hearts were one.
 
-### Who Is U Shyllong?
+*One was rich. One was poor. But their friendship was equal.*
 
-In our ancient Khasi belief, U Shyllong is not just a rock or hill. He is a great guardian deity - "U 'Lei Shyllong" (The God Shyllong).
+### The Two Friends Of Nongkyndong
 
-Long ago, an unmarried maiden named Ka Lir was living near the base of the hill at a place called Bissi.
+*1. U Nik Mahajon - The Rich Friend*
+He had everything - food, clothes, money, land. He had no worry, no pain.
 
-She gave birth to a handsome baby boy who had supernatural qualities. That baby was named U Shyllong.
+*2. U Shing - The Poor Friend*
+He had nothing. He and his wife *Ka Lak* worked very hard, from morning till night. They cut stone, they broke stone, just to earn their daily rice. Every day was a struggle for them.
 
-As he grew up, U Shyllong possessed great strength, wisdom, and divine power. He defended the people, drove away evil forces, and protected the villages from calamities and wild beasts.
+U Nik never hated U Shing for being poor. And U Shing never felt jealous of U Nik for being rich.
 
-When his mission on earth was finished, he ascended to the sacred summit of the peak and became the divine patron deity guarding over the Syiemship of Mylliem and Khyrim.
+Both respected each other. But their love was greater than their difference in wealth. And that love tied them together tightly.
 
-### Why Is He Called The Mother?
+They were always together. In walking and coming, in visiting each other, in talking and laughing - everywhere you saw one, you saw the other. People said their friendship had become famous, even more than the sun in the sky.
 
-Even though U Shyllong is a male guardian deity, in our Khasi prayers he is often addressed with the supreme tenderness of motherhood: "U 'Lei Shyllong, Ka 'Lei Shyllong".
+### The Visit - A Promise Kept
 
-Because in our Khasi heart, the greatest protector is always like a mother who feeds, shelters, and holds her children close.
+U Nik loved U Shing very much. Whenever U Shing came to visit U Nik's house, U Nik would never let him go back home without eating and drinking.
 
-He watches over the people of the land just like a loving mother watches over her children.
+But one day, U Shing started to feel shy. He thought, "I always go to my rich friend's house and eat. He must be thinking I only come to eat."
 
-### How Did Shillong City Get Its Name?
+So U Shing stopped going. He stayed away.
 
-When the British came to our hills in the 1800s, they saw this towering sacred peak. The Khasi people told them, "This is Lum Shyllong."
+U Nik noticed it. He went to U Shing and said, "My friend, why have you stopped coming to my house?"
 
-The British loved the cool climate, fresh air, and pine trees. When they moved their headquarters from Cherrapunji to this plateau in 1864, they named the whole city "Shillong" after our sacred peak.
+U Shing said, "Lok, it is not right. I am poor. I always come to your house to eat and drink, but you never come to my house. I feel ashamed."
 
-So every time anyone in the world says "Shillong", they are speaking the name of our Khasi guardian deity!
+U Nik held his hand and said, "Why do you say like that, my friend? I want you to come to my house so that we can talk together, eat and drink together, as long as I live, I will never leave you."
 
-### Why Do We Still Remember Him?
+U Shing replied, "I believe what you say. But I will also feel sad if you never come to my house even once. Even if I can only give you plain rice with salt, will you not come?"
 
-Till today, the Syiem (King) of Khyrim and the Syiem of Mylliem, along with traditional elders and Myntris, climb the peak to perform sacred rituals and prayers to U 'Lei Shyllong.
+U Nik said, "Don't think like that, my friend. I will surely come."
 
-They offer prayers for peace, bountiful harvests, good health, and protection for all the people of Ri Khasi.
+And U Nik kept his promise.
 
-U Lum Shyllong reminds us that our land is holy and our roots run deep in these sacred hills.
+### The Day That Broke Nongkyndong
 
-Share this article so everyone knows why our capital city is named Shillong.`
+A few days after this, the rich man went to visit U Shing's house in Nongkyndong.
+
+U Shing welcomed him very respectfully. He made him sit in the sitting room, like a king.
+
+Then U Shing went to the kitchen and told his wife Ka Lak - "Please prepare food for my kind friend. Cook some rice for us."
+
+Ka Lak looked at him with tears and said - "There is no rice anymore. Not even one seed."
+
+U Shing said - "Please try once, ask from our neighbours, just for one time to cook."
+
+Ka Lak went to ask. She came back with an empty basket. She could not get anything from anyone.
+
+U Shing asked her again, and she said she could not get any rice from anywhere.
+
+U Shing felt deep shame. He thought - "My friend came to my house, and I cannot even give him rice. To live with this shame is like death."
+
+*In that pain and shame, U Shing killed himself in the kitchen. Then Ka Lak also killed herself in that same kitchen.*
+
+They had promised to live together and die together. And they kept that promise.
+
+### The Guest Who Found The Truth
+
+After some time, U Nik was waiting in the other room. He could not believe why his friend never came back to sit and talk with him.
+
+So he went to the kitchen to see.
+
+There he found both husband and wife had killed themselves. And he saw the water boiling in the pot - *without rice*.
+
+Then he understood the reason. His friend died because he could not give him food.
+
+U Nik felt ashamed too. He thought - "I am rich, I had everything. But my friend, whom I loved with all my heart, died only because he had no food to give me. How can I still live in this world without them?"
+
+*And in that same house, in Nongkyndong, U Nik also killed himself.*
+
+*Three friends. Three hearts. One fate.*
+
+No one was rich there. No one was poor there. In death, they became equal again. Just like they were in life, in their friendship.
+
+### Midnight - The Thief Comes
+
+Later that same night, at midnight, a thief - *U Dumasla* - was running from another village. The villagers were chasing him.
+
+He tried to hide in that same house. He stayed there the whole night.
+
+When the sun started to rise in the morning, he saw three bodies lying in the house. He got a shock.
+
+He thought like this:
+
+"Yesterday I escaped from the villagers. If they find me here after I go out from this house, they will blame me again. They will say I did all this. It is better to die than to be blamed for what I did not do."
+
+*So in that same house, the thief also killed himself.*
+
+*Now four bodies were lying in one house in Nongkyndong.*
+
+### After 3-4 Days, The Truth Comes Out
+
+After 3-4 days, the villagers of Nongkyndong came to know the truth - what really happened to all four.
+
+Their hearts broke.
+
+They gathered together and they prayed to *U Blei, Trai Kynrad*, God Almighty. They said, "Trai, please give us an easier way to honour each other. Give us a way so that no poor man will ever again have to die because he cannot feed a guest. Give us a way so that honour does not need money."
+
+God heard their prayer.
+
+And from that prayer, four things were born on this earth - *U Kwai, U Tympew, Ka Shun, bad U Dumasla.*
+
+So that even the poorest of the poor, no matter how poor he is, will never again have to struggle and worry about how to honour a guest.
+
+From that day of great sorrow in Nongkyndong, till today, till this very day, the custom of *bam-kwai bam-tympew* came into being. Without any difference between the rich man and the poor man.
+
+### Who Are The Four?
+
+- **U Kwai (Betel Nut):** **U Nik Mahajon** - The Rich Friend. Strong, round, respected.
+- **U Tympew (Betel Leaf):** **U Shing** - The Poor Friend. Soft-hearted, kind, gentle.
+- **Ka Shun (Lime):** **Ka Lak** - The Wife. Without her, Kwai-Tympew has no taste.
+- **U Dumasla (Tobacco):** **The Thief** - The one who came to hide, but died from fear of blame.
+
+That is why till today:
+
+- Kwai, Tympew and Shun are *always eaten together*. They are never separated. Just like the three friends of Nongkyndong were never separated.
+- Dumasla is *eaten at the very last*, and then *thrown away in a corner*, in a dirty place. Because a thief is not honoured. A thief is thrown away. We remember him so we never become like him.
+
+### All 4 Are Natural - Not Man-Made
+
+This is the most important wisdom in this story.
+
+All 4 are natural creations of God, not man-made, not factory-made.
+
+- **U Kwai** grows on a tall tree in the forest. No factory makes it. God makes it grow.
+- **U Tympew** grows on a vine, climbing on trees. Green, soft, fresh leaf from the earth.
+- **Ka Shun** comes from limestone, from white stone in the hills of Khasi and Jaintia. It is from the mountain itself.
+- **U Dumasla** grows as a plant in the field. Leaf from the earth. Dried in the sun.
+
+God did not give us gold or money to honour a guest. Because gold is only for rich people.
+
+God gave us things from nature - leaf, nut, stone, plant - so that a rich man and a poor man can honour each other equally.
+
+A rich man has money, but he cannot make a Kwai tree grow faster.
+A poor man has no money, but he can also pluck a Tympew leaf from his garden.
+
+In front of nature, rich and poor are equal. That is why Kwai-Tympew is equal for everyone.
+
+"U Kwai, U Tympew, Ka Shun bad U Dumasla - baroh ki dei ki jingthaw ba natural jong U Blei, ym dei ki jingthaw da u briew. All four are natural creations of God, not man-made."
+
+### The Final Moral From Nongkyndong
+
+It is telling us a story about *Burom* - Honour.
+
+In Khasi culture, to honour a guest is more important than money. More important than food. More important than life itself.
+
+That is why God gave us Kwai-Tympew. So that a poor man can also honour a rich man, and a rich man can also honour a poor man, with the same small leaf, with the same small nut, with the same love.
+
+When you eat Kwai next time, remember - you are not just eating betel nut.
+
+You are eating the friendship of Nongkyndong. A friendship of U Nik, U Shing and Ka Lak. A friendship that even death could not break.
+
+And when you throw away the Dumasla, remember - *never be a thief.* Never run and hide in another's sorrow.
+
+Share this article to your friends and family so everyone should know about this story.`
   },
   {
     id: 9,
@@ -1125,7 +1245,7 @@ Tlang is the season of cold. In Shillong and higher hills, morning fog covers ev
 *What happens in Tlang?*
 - Morning is very cold. People wear *Jainspong*, *Jainsem* with sweaters.
 - This is orange season. Sohra oranges, Khasi mandarins are sweetest in Tlang.
-- People eat *Jadoh*, hot rice, and drink *sha sawsaw* to keep warm.
+- People eat *Jadoh*, hot rice, and drink *sha saw* to keep warm.
 - This is time for storytelling. Elders tell stories to children near the fire.
 - Christmas and New Year also come in Tlang, so Shillong becomes full of lights.
 

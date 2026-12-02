@@ -36,14 +36,20 @@
   </head>
   <body class="bg-slate-100 font-sans text-slate-800 antialiased selection:bg-amber-400 selection:text-slate-950">
     <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Immediate Service Worker registration for PWA standalone WebAPK support
+      // Service Worker registration before </body>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function() {});
+          navigator.serviceWorker.register('/sw.js', { scope: '/' })
+            .then(function(reg) {
+              console.log('ServiceWorker registered with scope:', reg.scope);
+            })
+            .catch(function(err) {
+              console.warn('ServiceWorker registration failed:', err);
+            });
         });
       }
     </script>
-    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

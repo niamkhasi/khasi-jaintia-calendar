@@ -5,7 +5,51 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'sw-headers-middleware',
+        configureServer(server) {
+          server.middlewares.use(async (req, res, next) => {
+            if (req.url === '/sw.js' || req.url?.startsWith('/sw.js?')) {
+              try {
+                const fs = await import('fs');
+                const swPath = path.resolve(__dirname, 'public/sw.js');
+                if (fs.existsSync(swPath)) {
+                  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+                  res.setHeader('Service-Worker-Allowed', '/');
+                  res.setHeader('Cache-Control', 'no-cache');
+                  res.statusCode = 200;
+                  fs.createReadStream(swPath).pipe(res);
+                  return;
+                }
+              } catch (_) {}
+            }
+            next();
+          });
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use(async (req, res, next) => {
+            if (req.url === '/sw.js' || req.url?.startsWith('/sw.js?')) {
+              try {
+                const fs = await import('fs');
+                const swPath = path.resolve(__dirname, 'dist/sw.js');
+                if (fs.existsSync(swPath)) {
+                  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+                  res.setHeader('Service-Worker-Allowed', '/');
+                  res.setHeader('Cache-Control', 'no-cache');
+                  res.statusCode = 200;
+                  fs.createReadStream(swPath).pipe(res);
+                  return;
+                }
+              } catch (_) {}
+            }
+            next();
+          });
+        },
+      },
+    ],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

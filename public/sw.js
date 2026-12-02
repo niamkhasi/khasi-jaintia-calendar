@@ -1,4 +1,8 @@
-const CACHE_NAME = "khasi-calendar-offline-v14";
+// Service Worker for Khasi Jaintia Calendar
+// Cloudflare Workers Static Assets & PWA compliant
+const CACHE_NAME = "khasi-calendar-v16";
+
+// Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
   "/",
   "/index.html",
@@ -8,37 +12,53 @@ const urlsToCache = [
   "/apple-touch-icon.png",
   "/icon-192x192.png",
   "/icon-512x512.png",
+  "/pwa-192x192.png",
+  "/pwa-512x512.png",
   "/.well-known/assetlinks.json"
 ];
 
-// Install: Pre-cache essential app shell
-self.addEventListener("install", (e) => {
+// Install: Pre-cache essential app shell files ONE BY ONE with try/catch
+// This avoids atomic failure if any individual asset fails to load
+self.addEventListener("install", (event) => {
   self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache).catch((err) => {
-        console.warn("Pre-cache partially skipped:", err);
-      });
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const url of urlsToCache) {
+        try {
+          const response = await fetch(url);
+          if (response && (response.ok || response.type === "opaque")) {
+            await cache.put(url, response);
+            console.log(`[SW] Successfully pre-cached: ${url}`);
+          } else {
+            console.warn(`[SW] Skipped caching ${url}: HTTP status ${response ? response.status : "unknown"}`);
+          }
+        } catch (err) {
+          console.warn(`[SW] Could not pre-cache ${url}:`, err);
+        }
+      }
     })
   );
 });
 
 // Activate: Remove stale caches & claim clients immediately
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((k) => {
-          if (k !== CACHE_NAME) return caches.delete(k);
+          if (k !== CACHE_NAME) {
+            console.log(`[SW] Removing old cache: ${k}`);
+            return caches.delete(k);
+          }
         })
       )
     ).then(() => self.clients.claim())
   );
 });
 
-// Fetch: Stale-While-Revalidate & offline fallback
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
+// Fetch: Stale-While-Revalidate & offline navigation fallback
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
   const url = new URL(req.url);
 
   // Only handle HTTP/HTTPS GET requests
@@ -46,7 +66,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Bypass Firebase Firestore, Auth, and Google AdSense live endpoints so SDK manages its own state
+  // Bypass Firebase Firestore, Auth, and Google AdSense live endpoints
   if (
     url.hostname.includes("firestore.googleapis.com") ||
     url.hostname.includes("identitytoolkit.googleapis.com") ||
@@ -62,17 +82,17 @@ self.addEventListener("fetch", (e) => {
 
   // Navigation requests (HTML page loads): Try network, fallback to cached /index.html if offline
   if (req.mode === "navigate") {
-    e.respondWith(
+    event.respondWith(
       fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.status === 200) {
+          if (networkRes && networkRes.ok) {
             const clone = networkRes.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, clone));
           }
           return networkRes;
         })
         .catch(() => {
-          // OFFLINE: Return cached index.html or root so app opens without blank screen!
+          // OFFLINE: Return cached index.html or root
           return caches.match("/index.html").then((cached) => cached || caches.match("/"));
         })
     );
@@ -80,15 +100,14 @@ self.addEventListener("fetch", (e) => {
   }
 
   // Static assets (JS, CSS, fonts, images, manifest):
-  // Check cache first; if found, return it and update cache in background.
-  // If not found, fetch from network and cache for next offline use.
-  e.respondWith(
+  // Check cache first; if found, return it and revalidate in background.
+  // If not found, fetch from network and store in cache.
+  event.respondWith(
     caches.match(req).then((cachedResponse) => {
       if (cachedResponse) {
-        // Fetch in background to revalidate cache if online
         fetch(req)
           .then((networkRes) => {
-            if (networkRes && networkRes.status === 200) {
+            if (networkRes && networkRes.ok) {
               caches.open(CACHE_NAME).then((c) => c.put(req, networkRes));
             }
           })
@@ -96,20 +115,17 @@ self.addEventListener("fetch", (e) => {
         return cachedResponse;
       }
 
-      // Not in cache: fetch from network and store in cache
       return fetch(req)
         .then((networkRes) => {
-          if (networkRes && networkRes.status === 200) {
+          if (networkRes && networkRes.ok) {
             const clone = networkRes.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, clone));
           }
           return networkRes;
         })
         .catch(() => {
-          // Return offline placeholder or empty response
           return new Response("", { status: 408, statusText: "Offline" });
         });
     })
   );
 });
-

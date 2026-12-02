@@ -1,11 +1,12 @@
 // Service Worker for Khasi Jaintia Calendar
 // Cloudflare Workers Static Assets & PWA compliant
-const CACHE_NAME = "khasi-calendar-v16";
+const CACHE_NAME = "khasi-calendar-v1.7";
 
 // Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
   "/",
   "/index.html",
+  "./index.html",
   "/manifest.json",
   "/khasi-jaintia-logo-2026.png",
   "/logo.png",
@@ -18,7 +19,6 @@ const urlsToCache = [
 ];
 
 // Install: Pre-cache essential app shell files ONE BY ONE with try/catch
-// This avoids atomic failure if any individual asset fails to load
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
@@ -56,7 +56,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Fetch: Stale-While-Revalidate & offline navigation fallback
+// Fetch: Stale-While-Revalidate & offline navigation handling
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
@@ -80,26 +80,59 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests (HTML page loads): Try network, fallback to cached /index.html if offline
+  // 1. Navigation requests (HTML page loads):
+  // First try caches.match(event.request, {ignoreSearch: true}),
+  // then caches.match("/index.html"),
+  // then caches.match("/"),
+  // then caches.match("./index.html").
+  // Return the first one found. Only go to network if none found.
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
-        .then((networkRes) => {
+      (async () => {
+        const cached =
+          (await caches.match(event.request, { ignoreSearch: true })) ||
+          (await caches.match("/index.html")) ||
+          (await caches.match("/")) ||
+          (await caches.match("./index.html"));
+
+        if (cached) {
+          // Revalidate in background when online to keep cache up to date
+          fetch(event.request)
+            .then(async (networkRes) => {
+              if (networkRes && networkRes.ok) {
+                const cache = await caches.open(CACHE_NAME);
+                cache.put(event.request, networkRes.clone());
+                cache.put("/index.html", networkRes.clone());
+                cache.put("/", networkRes);
+              }
+            })
+            .catch(() => {});
+          return cached;
+        }
+
+        try {
+          const networkRes = await fetch(event.request);
           if (networkRes && networkRes.ok) {
-            const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(event.request, networkRes.clone());
+            cache.put("/index.html", networkRes.clone());
+            cache.put("/", networkRes.clone());
           }
           return networkRes;
-        })
-        .catch(() => {
-          // OFFLINE: Return cached index.html or root
-          return caches.match("/index.html").then((cached) => cached || caches.match("/"));
-        })
+        } catch (err) {
+          const fallback =
+            (await caches.match("/index.html")) ||
+            (await caches.match("/")) ||
+            (await caches.match("./index.html"));
+          if (fallback) return fallback;
+          throw err;
+        }
+      })()
     );
     return;
   }
 
-  // Static assets (JS, CSS, fonts, images, manifest):
+  // 2. Static assets (JS, CSS, fonts, images, manifest):
   // Check cache first; if found, return it and revalidate in background.
   // If not found, fetch from network and store in cache.
   event.respondWith(
@@ -108,7 +141,7 @@ self.addEventListener("fetch", (event) => {
         fetch(req)
           .then((networkRes) => {
             if (networkRes && networkRes.ok) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, networkRes));
+              caches.open(CACHE_NAME).then((c) => c.put(req, networkRes));
             }
           })
           .catch(() => {});
@@ -119,7 +152,7 @@ self.addEventListener("fetch", (event) => {
         .then((networkRes) => {
           if (networkRes && networkRes.ok) {
             const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
           }
           return networkRes;
         })

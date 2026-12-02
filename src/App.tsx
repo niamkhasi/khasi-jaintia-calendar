@@ -233,7 +233,9 @@ export default function App() {
 
     // Register service worker if available
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .then((reg) => console.log('App: ServiceWorker registered with scope:', reg.scope))
+        .catch((err) => console.warn('App: ServiceWorker registration error:', err));
     }
 
     // Google Play Billing v6: On app start, call service.listPurchases() and if purchase exists, unlock that feature

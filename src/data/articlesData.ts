@@ -742,65 +742,72 @@ Share this article to your friends and family so everyone should know about this
     id: 9,
     title: 'U Lum Sohpet Bneng',
     category: 'Sacred Mountains',
-    subtitle: 'The Navel Of Heaven And The Golden Bridge',
-    summary: 'The sacred peak where heaven and earth connected via Ka Jingkieng Ksiar (The Golden Bridge) for the Seven Huts.',
-    heading: 'U Lum Sohpet Bneng - The Navel Of Heaven And The Golden Bridge',
-    content: `### What Does U Lum Sohpet Bneng Mean?
+    subtitle: 'The Navel of Heaven',
+    summary: 'The sacred 1,344m peak, Ka Jingkieng Ksiar (The Golden Ladder), and how Ki Hynniew Trep descended from heaven to become the Khasi-Jaintia people.',
+    heading: 'U Lum Sohpet Bneng - The Navel of Heaven',
+    content: `### What Does The Name Mean?
 
-In our Khasi language:
-- "Lum" means Mountain or Hill.
-- "Sohpet" means Navel (The Umbilical Cord).
-- "Bneng" means Heaven.
+In Khasi, *"U Lum"* means hill / mountain, *"Sohpet"* means navel / umbilical cord, and *"Bneng"* means heaven / sky.
 
-So U Lum Sohpet Bneng means: "The Navel of Heaven" - the sacred spot on earth that was connected directly to heaven by a divine umbilical cord!
+So *U Lum Sohpet Bneng = The Hill of the Navel of Heaven.*
 
-### Where Is U Lum Sohpet Bneng?
+It is the most sacred hill for the Khasi-Jaintia people. It is believed this is the place where heaven and earth were once connected.
 
-U Lum Sohpet Bneng is a beautiful, cone-shaped hill situated about 16 km north of Shillong, near the banks of Umiam Lake (Barapani) in Ri Bhoi District.
+### Where Is It?
 
-It rises to a height of 1,344 metres above sea level, surrounded by serene pine forests and mist.
+U Lum Sohpet Bneng is a 1,344 metre-high peak, about 16-17 km from Shillong, near Umiam Lake (Barapani) in Meghalaya.
 
-It is the holy cradle and the spiritual center of the Khasi people.
+Every year on the first Sunday of February, thousands of Khasi-Jaintia people who follow the indigenous faith make a pilgrimage to this peak to offer prayers to God.
 
-### The Golden Bridge - Ka Jingkieng Ksiar
+### The True Story - Ki Hynniew Trep
 
-According to our sacred tradition, in the beginning of time, God (U Blei Nongthaw) created sixteen huts or families - "Ki Khatsaw Trep".
+According to Khasi mythology, in the beginning there were *16 families* living in heaven with God.
 
-They all lived peacefully in heaven.
+God decided that *7 out of those 16 families* should come down to earth to fill the land, to populate it, and to take care of it. Those 7 families became known as *Ki Hynniew Trep - The People of Seven Huts.*
 
-At the top of Lum Sohpet Bneng, God placed a divine golden tree that served as a ladder - "Ka Jingkieng Ksiar" (The Golden Bridge).
+Those seven families are the ancestors of the seven sub-tribes of the Khasi race: *Khynriam, Pnar, Bhoi, War, Maram, Lyngngam, and the now extinct Diko.*
 
-Through this Golden Bridge, all sixteen families could freely walk down to earth every morning to wander in the beautiful gardens, swim in clean rivers, and enjoy nature, and walk back up to heaven every evening before night fell.
+### The Golden Ladder - Ka Jingkieng Ksiar
 
-Heaven and earth were joined together, and mankind lived in daily fellowship with God.
+God did not cut the connection. He planted a huge tree on top of Lum Sohpet Bneng. That tree was the bridge between heaven and earth. It is called *Ka Jingkieng Ksiar - The Golden Ladder.*
 
-### When The Bridge Broke
+As long as the people lived by the covenant - *Tip Briew Tip Blei (Know Man, Know God), Tip Kur Tip Kha (Know your maternal and paternal relations), Kamai ia ka Hok (Earn Righteousness)* - they were free to go up and down between heaven and earth.
 
-Over time, pride, greed, and disobedience entered the hearts of men. Humans forgot their reverence for God's divine law (Tip Kur Tip Kha, Tip Blei Tip Briew).
+### Why Was The Ladder Cut?
 
-Because of human wrongdoing, the sacred Golden Bridge between heaven and earth was severed.
+After some time, the people started to forget the covenant. They began to live by their own ways.
 
-### Who Are Those Seven?
+Another version says the tree had grown so big that its branches blocked the sunlight from reaching the earth. The people were tempted by the evil one to cut it down so they could get sunlight and warmth.
 
-When the Golden Bridge broke:
-- Nine families remained in heaven - "Ki Khyndai Skum" (The Nine Above).
-- Seven families remained on earth - "Ki Hynniew Trep" (The Seven Huts Below).
+They cut the tree all day, but every morning the cut had healed again. Then they were told a tiger came every night and licked the cut to heal it. They left their axes in the tree with blades facing out, the tiger cut its tongue, and the next morning the cut remained.
 
-Those seven families who stayed on earth became the ancestors of our Khasi and Jaintia people!
+They finally cut the tree down. When it fell, its branches fell on the Bengal and flattened it into plains, and its trunk crashed on Khasi land and made the mountains and gorges we see today.
 
-That is why we proudly call ourselves "Ki Khun U Hynniew Trep, Ki Hynniew Skum" - The Children of the Seven Huts.
+At that moment, *9 families were left in heaven and could never come down again. The 7 who were on earth were left stranded on earth forever.*
 
-Earth became our home, but heaven remained our origin.
+God was angered and closed the bridge to heaven forever. That was the end of the Golden Age.
 
-### Why Do Thousands Go There Every Year?
+### What Do Khasi People Believe Today?
 
-Every year, on the first Sunday of February, thousands of people from all over Meghalaya and beyond climb the sacred hill in the annual pilgrimage ("Ka Jingkiew Lum Sohpet Bneng") organized by Seng Khasi.
+For Khasi people, U Lum Sohpet Bneng is not just a story. It is the proof of their origin.
 
-They climb the summit on foot, pray at the sacred sanctum, wash their hands with holy water, burn incense, and offer prayers to U Blei Nongthaw (God the Creator) for blessings, wisdom, purity, and unity.
+As one Khasi writer explains: "According to the ancient Khasi faith, you can approach God only through a golden heart full of virtue and humility. God is like a mother with whom her children are linked through the umbilical cord, which is symbolized by the golden ladder at top Lum Sohpetbneng."
 
-Lum Sohpet Bneng teaches us that though our feet walk on earth, our souls came from heaven. We must live on earth with truth and righteousness (Kamai ia ka Hok).
+That is why every February, the Seng Khasi organizes the pilgrimage. People go there to pray, to sing, to dance, and to remember that they came from heaven.
 
-Share this article so our young generation will never forget where we came from.`
+The marks of the golden ladder are still believed to be seen in the rocks near the summit.
+
+### Why This Story Is Important
+
+U Lum Sohpet Bneng is the beginning of Khasi indigenous religion - Niamkhasi Niamtre. It teaches three things:
+
+1. Man came from God
+2. Man must live righteously on earth
+3. Man must remember his connection to heaven
+
+That is why even today, Khasi people call themselves *Ki Hynniew Trep* - the children of the Seven Huts who came down from heaven.
+
+Share this article to your friends and family so everyone should know about this story.`
   },
   {
     id: 10,

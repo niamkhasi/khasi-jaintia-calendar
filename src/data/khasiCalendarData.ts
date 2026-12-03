@@ -528,7 +528,10 @@ export function getHolidaysForYear(
       );
       if (isFixedDuplicate) return;
 
-      if (ch.year === undefined || ch.year === 0 || ch.year === year) {
+      // Permanent holiday: year is 0 or undefined -> shows every year (2025 to 2100)
+      // Temporary holiday: year > 0 -> shows ONLY in the chosen year
+      const chYear = ch.year !== undefined ? Number(ch.year) : 0;
+      if (chYear === 0 || chYear === Number(year)) {
         list.push(ch);
       }
     });

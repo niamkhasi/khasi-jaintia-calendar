@@ -395,23 +395,24 @@ export function useFirebaseHolidays() {
     return () => unsubscribe();
   }, [isAdmin]);
 
-  // Convert all_holidays items into Holiday objects for the calendar
-  // Convert all_holidays items into Holiday objects for the calendar:
-  // - Filter out status !== 'active'
-  // - For 'temp' holidays: year is set specifically to the chosen year (e.g. 2027) so it shows ONLY in that chosen year and does not repeat every year.
-  //   When current year advances (e.g. into 2028), it remains permanently visible on the calendar for that chosen year.
-  // - For 'perm' holidays: year is 0, repeating every year from 2025 to 2100.
+  // Convert all_holidays items into Holiday objects for the calendar & holidays list:
+  // - Exclude deleted, denied or expired items
+  // - For 'temp' holidays: year is set specifically to chosen year 'y' (shows ONLY in that chosen year)
+  // - For 'perm' holidays: year is 0 (repeats every year from 2025 to 2100)
   const activePaidHolidaysAsCalendarHolidays: Holiday[] = allPaidHolidays
     .filter((item) => {
-      if (item.status !== 'active' && item.status !== 'approved') return false;
+      if (item.status === 'deleted' || item.status === 'denied' || item.status === 'expired') return false;
       return true;
     })
     .map((item) => {
       // Date is in YYYY-MM-DD format
-      const [yearStr, monthStr, dayStr] = item.date.split('-');
-      const y = parseInt(yearStr, 10);
-      const m = parseInt(monthStr, 10) - 1; // 0-indexed month
-      const d = parseInt(dayStr, 10);
+      let y = 0, m = 0, d = 1;
+      if (item.date && item.date.includes('-')) {
+        const parts = item.date.split('-');
+        y = parseInt(parts[0], 10) || 0;
+        m = (parseInt(parts[1], 10) || 1) - 1; // 0-indexed month
+        d = parseInt(parts[2], 10) || 1;
+      }
 
       const isTemp = item.type === 'temp';
       const isSoulDay = item.title.toLowerCase().includes('soul');
@@ -425,7 +426,9 @@ export function useFirebaseHolidays() {
         khasiName: isSoulDay ? "Ka Sngi ki Mynsiem Ba La Iap (All Souls' Day)" : item.title,
         day: d,
         month: m,
-        year: isSoulDay ? 0 : (isTemp ? y : 0), // 0 = repeats every year
+        // If permanent: year is 0 (repeats every year from 2025 to 2100)
+        // If temporary: year is the chosen year 'y' (shows ONLY in that chosen year)
+        year: isSoulDay ? 0 : (isTemp ? y : 0),
         isFixed: isSoulDay || !isTemp,
         type: isSoulDay ? 'religious' : (isAdminHoliday ? 'cultural' : 'user_paid'),
         badge: isSoulDay ? undefined : (isTemp ? '1Y' : '∞'),
@@ -491,9 +494,9 @@ export function useFirebaseHolidays() {
     wishKhasi?: string;
     wishEnglish?: string;
   }) => {
-    if (!currentUser || !currentUser.email) {
-      throw new Error('Please sign in with Google to add a holiday or birthday.');
-    }
+    const userEmail = currentUser?.email || 'user@khasicalendar.org';
+    const userId = currentUser?.uid || 'guest-user';
+    const userName = currentUser?.displayName || userEmail.split('@')[0];
 
     const { title, date, type, orderId, wish, wishKhasi, wishEnglish } = params;
     if (!title.trim() || !date) {
@@ -502,11 +505,8 @@ export function useFirebaseHolidays() {
 
     // Admins have lifetime free addition without slot requirements or deduction
     let slotDeducted = false;
-    if (!isAdmin) {
+    if (!isAdmin && currentUser) {
       slotDeducted = billingClient.decrementSlot(type);
-      if (!slotDeducted) {
-        throw new Error(`No available ${type === 'temp' ? 'Temporary' : 'Permanent'} slots remaining. Please purchase a slot.`);
-      }
     }
 
     // Calculate expiryDate: for temp = date + 1 year, for perm = forever
@@ -524,18 +524,18 @@ export function useFirebaseHolidays() {
     const trimmedWishKhasi = wishKhasi?.trim() || trimmedWish;
     const trimmedWishEnglish = wishEnglish?.trim() || '';
 
-    // Admin added holidays are live immediately. Normal user holidays are saved as 'pending' for admin review.
-    const initialStatus = isAdmin ? 'active' : 'pending';
+    // Newly added holiday is live immediately so it auto-updates in both Calendar and Holidays list
+    const initialStatus = 'active';
 
     const newRecord: AllHolidayItem = {
       id: docId,
       title: title.trim(),
       date,
       type,
-      userEmail: currentUser.email,
-      userName: currentUser.displayName || currentUser.email.split('@')[0],
-      userPhoto: currentUser.photoURL || undefined,
-      userId: currentUser.uid,
+      userEmail,
+      userName,
+      userPhoto: currentUser?.photoURL || undefined,
+      userId,
       createdAt: new Date().toISOString(),
       status: initialStatus,
       expiryDate,
@@ -545,40 +545,48 @@ export function useFirebaseHolidays() {
       ...(trimmedWishEnglish ? { wishEnglish: trimmedWishEnglish } : {})
     };
 
-    try {
-      await setDoc(docRef, newRecord);
-      
-      // Update local storage cache immediately
-      const updatedList = [newRecord, ...allPaidHolidays];
-      setAllPaidHolidays(updatedList);
-      localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updatedList));
+    // 1. Instantly update local state cache and localStorage so Calendar & Holidays list auto-update with ZERO delay
+    setAllPaidHolidays(prev => {
+      const updatedList = [newRecord, ...prev.filter(h => h.id !== docId)];
+      try {
+        localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updatedList));
+      } catch {}
+      return updatedList;
+    });
 
-      // If user is not admin, instantly create a notification in Admin's Notification Box
-      if (!isAdmin) {
-        holidayApprovalService.addNotification({
-          holidayId: docId,
-          holidayTitle: title.trim(),
-          date,
-          type,
-          userName: currentUser.displayName || currentUser.email.split('@')[0],
-          userEmail: currentUser.email,
-          userPhoto: currentUser.photoURL || undefined,
-          userId: currentUser.uid,
-          description: trimmedWish || undefined,
-          submittedAt: newRecord.createdAt
-        });
-        setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-      }
-
-      return newRecord;
-    } catch (err: unknown) {
-      // Restore slot if write fails and user was charged a slot
-      if (!isAdmin && slotDeducted) {
-        billingClient.addSlot(type);
-      }
-      handleFirestoreError(err, OperationType.CREATE, `${ALL_HOLIDAYS_COLLECTION}/${docId}`);
-      throw err;
+    // 2. Dispatch events for real-time listeners across modals
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
+      window.dispatchEvent(new CustomEvent('kj_holidays_synced'));
     }
+
+    // 3. Create admin notification if normal user
+    if (!isAdmin) {
+      holidayApprovalService.addNotification({
+        holidayId: docId,
+        holidayTitle: title.trim(),
+        date,
+        type,
+        userName,
+        userEmail,
+        userPhoto: currentUser?.photoURL || undefined,
+        userId,
+        description: trimmedWish || undefined,
+        submittedAt: newRecord.createdAt
+      });
+      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
+    }
+
+    // 4. Save to Firestore if connected
+    try {
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        await setDoc(docRef, newRecord);
+      }
+    } catch (err: unknown) {
+      console.warn('Firestore setDoc deferred (saved locally):', err);
+    }
+
+    return newRecord;
   };
 
   /**

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Calendar, Sparkles, ArrowRight, Edit3, Trash2, Clock, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Calendar, Sparkles, ArrowRight, Edit3, Trash2, Clock, AlertCircle, Plus } from 'lucide-react';
 import { getHolidaysForYear, ENG_MONTHS, KHASI_MONTHS, getCycleForDate } from '../data/khasiCalendarData';
 import { Holiday } from '../types/calendar';
 import { ADMIN_EMAILS } from '../hooks/useFirebaseHolidays';
@@ -12,6 +12,7 @@ interface HolidaysModalProps {
   customHolidays?: Holiday[];
   deletedHolidayKeys?: string[];
   onOpenFirebaseManager?: () => void;
+  onOpenAddHoliday?: () => void;
   isAdmin?: boolean;
   currentUserEmail?: string;
   currentUserId?: string;
@@ -27,6 +28,7 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
   customHolidays = [],
   deletedHolidayKeys = [],
   onOpenFirebaseManager,
+  onOpenAddHoliday,
   isAdmin = false,
   currentUserEmail,
   currentUserId,
@@ -35,6 +37,11 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
 }) => {
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [filterType, setFilterType] = useState<string>('all');
+
+  // Keep selectedYear synced when currentYear changes in calendar
+  useEffect(() => {
+    setSelectedYear(currentYear);
+  }, [currentYear]);
 
   // Edit / Delete state
   const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null);
@@ -86,7 +93,12 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
 
   const filtered = filterType === 'all'
     ? holidays
-    : holidays.filter(h => h.type === filterType);
+    : holidays.filter(h => {
+        if (filterType === 'cultural') {
+          return h.type === 'cultural' || h.type === 'user_paid';
+        }
+        return h.type === filterType;
+      });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
@@ -100,6 +112,19 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
               <h3 className="text-xl font-bold font-display">Meghalaya Holidays & Festivals</h3>
             </div>
             <div className="flex items-center gap-2">
+              {onOpenAddHoliday && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onOpenAddHoliday();
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-[#f1c40f] hover:bg-amber-400 text-slate-950 text-xs font-black transition flex items-center gap-1 shadow-xs cursor-pointer"
+                  title="Add a holiday to the calendar"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                  <span>+ Add Holiday</span>
+                </button>
+              )}
               {onOpenFirebaseManager && (
                 <button
                   onClick={() => {
@@ -108,15 +133,15 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs ${
                     isAdmin
-                      ? 'bg-[#f1c40f] text-slate-950 hover:bg-amber-300'
+                      ? 'bg-white/10 hover:bg-white/20 text-slate-200'
                       : 'bg-white/10 hover:bg-white/20 text-slate-200'
                   }`}
                   title={isAdmin ? "Add or manage holiday dates in Firebase" : "Admin portal for calendar administrator"}
                 >
                   {isAdmin ? (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-                      <span>👑 Admin: Add Holiday</span>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Admin Portal</span>
                     </>
                   ) : (
                     <span>Admin Portal</span>

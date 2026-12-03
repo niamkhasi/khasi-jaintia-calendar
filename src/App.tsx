@@ -631,10 +631,33 @@ export default function App() {
       {showSplash && <Splash onDismiss={() => setShowSplash(false)} />}
 
       {/* Main App Container */}
-      <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col bg-white shadow-xl min-h-screen">
+      <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col bg-white shadow-xl min-h-screen print:min-h-0 print:shadow-none print:w-full print:max-w-full print:m-0 print:p-0">
         
+        {/* PRINT-ONLY HEADER: Logo on top, 3 heading lines, Month heading */}
+        <div className="hidden print:flex flex-col items-center justify-center text-center pt-2 pb-2 border-b-2 border-slate-900 mb-2 w-full">
+          <div className="w-16 h-16 rounded-full overflow-hidden shrink-0 mb-1 flex items-center justify-center">
+            <img
+              src="/khasi-jaintia-logo-2026.png?v=20261111"
+              alt="Khasi Jaintia Emblem"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <div className="text-[11px] font-bold text-slate-700 uppercase tracking-widest">
+            {currentYear} • KHASI JAINTIA CALENDAR
+          </div>
+          <h1 className="text-xl font-black tracking-tight font-display text-slate-950 leading-tight">
+            KHASI JAINTIA CALENDAR
+          </h1>
+          <div className="text-xs text-slate-600 font-semibold">
+            By Ieij Iala Ka Jong
+          </div>
+          <div className="mt-1.5 px-4 py-0.5 rounded-md bg-slate-100 border border-slate-400 text-sm font-black text-slate-950 tracking-wider uppercase">
+            {KHASI_MONTHS[currentMonth]} ({ENG_MONTHS[currentMonth]} {currentYear})
+          </div>
+        </div>
+
         {/* Top Header */}
-        <header className="bg-[#0e2a3a] text-white p-3 md:p-4 sticky top-0 z-30 shadow-md">
+        <header className="bg-[#0e2a3a] text-white p-3 md:p-4 sticky top-0 z-30 shadow-md no-print">
           <div className="flex flex-wrap items-center justify-between gap-3">
             
             {/* Brand Zone */}
@@ -941,24 +964,26 @@ export default function App() {
 
         {/* Automatic Holiday Greeting Banner if today is a holiday */}
         {holidayToday && !dismissedHolidayBanner && (
-          <HolidayWishBanner
-            holiday={holidayToday}
-            year={todayNow.getFullYear()}
-            onOpenDetails={() => setActiveWishHoliday({ holiday: holidayToday, year: todayNow.getFullYear() })}
-            onDismiss={() => setDismissedHolidayBanner(true)}
-          />
+          <div className="no-print">
+            <HolidayWishBanner
+              holiday={holidayToday}
+              year={todayNow.getFullYear()}
+              onOpenDetails={() => setActiveWishHoliday({ holiday: holidayToday, year: todayNow.getFullYear() })}
+              onDismiss={() => setDismissedHolidayBanner(true)}
+            />
+          </div>
         )}
 
         {/* Offline & Auto-Sync Banner */}
         {!isOnline && (
-          <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition-all">
+          <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition-all no-print">
             <WifiOff className="w-4 h-4 shrink-0" />
             <span>Offline Mode • Loaded from local storage (Calendar, Holidays & 8 Sngi Iew work offline without internet)</span>
           </div>
         )}
 
         {isOnline && showSyncedToast && (
-          <div className="bg-emerald-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shadow-xs animate-in fade-in transition-all">
+          <div className="bg-emerald-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shadow-xs animate-in fade-in transition-all no-print">
             <Check className="w-4 h-4 shrink-0" />
             <span>Internet Connected • Auto-synced all holidays from Firebase</span>
           </div>
@@ -966,7 +991,7 @@ export default function App() {
 
         {/* Holiday Under Review Notification Banner */}
         {reviewNoticeToast && (
-          <div className="bg-amber-600 text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2 shadow-md animate-in slide-in-from-top-2 duration-200">
+          <div className="bg-amber-600 text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2 shadow-md animate-in slide-in-from-top-2 duration-200 no-print">
             <div className="flex items-center gap-2 min-w-0">
               <Clock className="w-4 h-4 shrink-0 animate-pulse text-amber-200" />
               <span className="truncate">{reviewNoticeToast}</span>
@@ -984,7 +1009,7 @@ export default function App() {
         {/* Year Row (2025 to 2100) */}
         <div
           ref={yearRowRef}
-          className="flex items-center gap-2 overflow-x-auto p-2.5 bg-white border-b border-slate-200 no-scrollbar select-none"
+          className="flex items-center gap-2 overflow-x-auto p-2.5 bg-white border-b border-slate-200 no-scrollbar select-none no-print"
         >
           {Array.from({ length: 76 }, (_, i) => 2025 + i).map(year => (
             <button
@@ -1003,7 +1028,7 @@ export default function App() {
         </div>
 
         {/* Month Navigation & Controls */}
-        <div className="p-3 md:p-4 bg-white border-b border-slate-200 space-y-3">
+        <div className="p-3 md:p-4 bg-white border-b border-slate-200 space-y-3 no-print">
           
           {/* Month Navigation Row in single line without covering arrows */}
           <div className="flex items-center gap-1.5 sm:gap-2 w-full">
@@ -1079,7 +1104,7 @@ export default function App() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="px-3 md:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="px-3 md:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs no-print">
           
           {/* Name Display Mode */}
           <div className="flex items-center gap-1.5">
@@ -1130,7 +1155,7 @@ export default function App() {
 
         {/* Calendar Grid Container with slide/swipe gesture support */}
         <div 
-          className="p-2 md:p-3 flex-1 flex flex-col touch-pan-y select-none relative"
+          className="p-2 md:p-3 flex-1 flex flex-col touch-pan-y select-none relative print:p-0 print:m-0"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -1142,7 +1167,7 @@ export default function App() {
         >
           
           {/* Day Headers (MON to SUN) - Fixed at top */}
-          <div className="grid grid-cols-7 bg-[#0e2a3a] text-white rounded-t-xl text-center py-2.5 text-[11px] md:text-xs font-extrabold tracking-wider shadow-xs z-10 relative">
+          <div className="grid grid-cols-7 bg-[#0e2a3a] text-white rounded-t-xl text-center py-2.5 text-[11px] md:text-xs font-extrabold tracking-wider shadow-xs z-10 relative print:py-1 print:text-[10px] print:rounded-none">
             <div>MON</div>
             <div>TUE</div>
             <div>WED</div>
@@ -1153,7 +1178,7 @@ export default function App() {
           </div>
 
           {/* Smooth Sliding Viewport (Overflow Hidden like Mobile App Carousel) */}
-          <div className="relative overflow-hidden rounded-b-xl shadow-xs bg-slate-50 flex-1 min-h-[380px]">
+          <div className="relative overflow-hidden rounded-b-xl shadow-xs bg-slate-50 flex-1 min-h-[380px] print:min-h-0 print:overflow-visible print:bg-white print:shadow-none print:rounded-none">
             
             {/* Active Month Card */}
             <div
@@ -1163,7 +1188,7 @@ export default function App() {
                 transition: activeTransition,
                 willChange: 'transform, opacity',
               }}
-              className="w-full h-full"
+              className="w-full h-full print:transform-none! print:opacity-100!"
             >
               <MonthGrid
                 year={currentYear}
@@ -1183,6 +1208,7 @@ export default function App() {
             {/* Adjacent Month Card (slides alongside smoothly like switching apps on home screen) */}
             {showAdjacent && (
               <div
+                className="no-print"
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -1216,7 +1242,7 @@ export default function App() {
         </div>
 
         {/* Cultural Quick Reference Banner - 8 Sngi Iew Dual Cycle */}
-        <div className="p-3 md:p-4 bg-slate-50 border-t border-slate-200 space-y-2">
+        <div className="p-3 md:p-4 bg-slate-50 border-t border-slate-200 space-y-2 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <span className="w-2 h-2 rounded-full bg-[#f1c40f]" />
@@ -1283,7 +1309,7 @@ export default function App() {
         </div>
 
         {/* Footer with new order */}
-        <footer className="text-center p-6 md:p-8 bg-[#0e2a3a] text-white space-y-3 sm:space-y-4">
+        <footer className="text-center p-6 md:p-8 bg-[#0e2a3a] text-white space-y-3 sm:space-y-4 no-print">
           
           {/* 1. First line on top: BIG, WHITE, BOLD, easy to tap on mobile */}
           <div className="flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-2">
@@ -1410,6 +1436,7 @@ export default function App() {
           customHolidays={customHolidays}
           deletedHolidayKeys={deletedHolidayKeys}
           onOpenFirebaseManager={() => setShowHolidayManager(true)}
+          onOpenAddHoliday={() => handleOpenAddHoliday()}
           isAdmin={isAdmin}
           currentUserEmail={currentUser?.email || undefined}
           currentUserId={currentUser?.uid || undefined}

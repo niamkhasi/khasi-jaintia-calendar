@@ -26,18 +26,48 @@
 }
 
 @media print {
-  body {
+  @page {
+    size: A4 portrait;
+    margin: 6mm 8mm;
+  }
+
+  html, body {
     background: white !important;
     color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   .no-print {
     display: none !important;
   }
+
   .print-only {
-    display: block !important;
+    display: flex !important;
   }
-  .shadow-md, .shadow-sm, .shadow-xl {
+
+  .shadow-md, .shadow-sm, .shadow-xl, .shadow-xs, .shadow-2xs {
     box-shadow: none !important;
+  }
+
+  /* Force single page layout */
+  #root, #root > div, .min-h-screen {
+    min-height: 0 !important;
+    height: auto !important;
+    background: white !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Compact grid cells so all 5 or 6 rows fit cleanly on 1 single page without page overflow */
+  .grid-cols-7 > div {
+    min-height: 52px !important;
+    padding: 2px 3px !important;
+    break-inside: avoid !important;
   }
 }
 

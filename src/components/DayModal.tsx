@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { X, Calendar as CalendarIcon, MapPin, Tag, Plus, Trash2, ChevronLeft, ChevronRight, Share2, Check, Edit3, Clock, AlertCircle, Sparkles } from 'lucide-react';
+import { X, Calendar as CalendarIcon, MapPin, Plus, Trash2, ChevronLeft, ChevronRight, Share2, Check, Edit3, Clock, AlertCircle, Sparkles, Bell, BellOff, Lock } from 'lucide-react';
 import { KHASI_MONTHS, ENG_MONTHS, getCycleForDate, getHolidaysForDate } from '../data/khasiCalendarData';
+import { SNGI_IEW_GUIDE_DATA } from '../data/marketGuideData';
 import { DayNote, Holiday } from '../types/calendar';
 import { ADMIN_EMAILS } from '../hooks/useFirebaseHolidays';
+import {
+  getPrivateNotificationPermission,
+  requestPrivateNotificationPermission,
+} from '../services/privateNotificationService';
 
 interface DayModalProps {
   year: number;
@@ -11,8 +16,9 @@ interface DayModalProps {
   onClose: () => void;
   onNavigateDay: (offset: number) => void;
   notes: DayNote[];
-  onAddNote: (dateKey: string, text: string, category: DayNote['category']) => void;
+  onAddNote: (dateKey: string, text: string, category: DayNote['category'], notify?: boolean) => void;
   onDeleteNote: (dateKey: string, noteId: string) => void;
+  onToggleNoteNotification?: (noteId: string, notify: boolean) => void;
   customHolidays?: Holiday[];
   deletedHolidayKeys?: string[];
   currentUserEmail?: string;
@@ -33,6 +39,7 @@ export const DayModal: React.FC<DayModalProps> = ({
   notes,
   onAddNote,
   onDeleteNote,
+  onToggleNoteNotification,
   customHolidays = [],
   deletedHolidayKeys = [],
   currentUserEmail,
@@ -43,8 +50,14 @@ export const DayModal: React.FC<DayModalProps> = ({
   onOpenAddHoliday,
   onViewWish
 }) => {
+  const [showPrivateMarkBox, setShowPrivateMarkBox] = useState(false);
   const [newNoteText, setNewNoteText] = useState('');
-  const [newNoteCategory, setNewNoteCategory] = useState<DayNote['category']>('general');
+  const [newNoteCategory, setNewNoteCategory] = useState<DayNote['category']>('birthday');
+  const [newNoteNotify, setNewNoteNotify] = useState<boolean>(true);
+  const [notifPermission, setNotifPermission] = useState<'granted' | 'denied' | 'default' | 'unsupported'>(() =>
+    getPrivateNotificationPermission()
+  );
+  const [savedPrivateMsg, setSavedPrivateMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   // Edit / Delete holiday state
@@ -60,6 +73,10 @@ export const DayModal: React.FC<DayModalProps> = ({
   const dateObj = new Date(year, month, day);
   const weekdayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
   const market = getCycleForDate(year, month, day);
+  const guideDay = SNGI_IEW_GUIDE_DATA[market.index];
+  const primaryHubs = guideDay
+    ? Array.from(new Set(guideDay.regions.flatMap(r => r.markets))).join(', ')
+    : market.majorLocations;
   const holidays = getHolidaysForDate(year, month, day, customHolidays, deletedHolidayKeys);
   const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
@@ -72,11 +89,29 @@ export const DayModal: React.FC<DayModalProps> = ({
     );
   };
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleToggleNotifySwitch = async () => {
+    const nextState = !newNoteNotify;
+    setNewNoteNotify(nextState);
+    if (nextState) {
+      const perm = await requestPrivateNotificationPermission();
+      setNotifPermission(perm);
+    }
+  };
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteText.trim()) return;
-    onAddNote(dateKey, newNoteText, newNoteCategory);
+    if (newNoteNotify && notifPermission === 'default') {
+      const perm = await requestPrivateNotificationPermission();
+      setNotifPermission(perm);
+    }
+    const savedLabel = newNoteText.trim();
+    onAddNote(dateKey, savedLabel, newNoteCategory, newNoteNotify);
     setNewNoteText('');
+    setSavedPrivateMsg(
+      `"${savedLabel}" saved privately on this phone!${newNoteNotify ? ' 6:00 AM yearly alert is ON.' : ''}`
+    );
+    setTimeout(() => setSavedPrivateMsg(null), 5000);
   };
 
   const handleShare = async () => {
@@ -210,18 +245,10 @@ export const DayModal: React.FC<DayModalProps> = ({
               </div>
             </div>
 
-            <p className="mt-3 text-xs text-slate-700 leading-relaxed">
-              {market.significance}
-            </p>
-
-            <div className="mt-3 pt-3 border-t border-slate-200/80 space-y-1.5 text-xs text-slate-600">
+            <div className="mt-3 pt-3 border-t border-slate-200/80 text-xs text-slate-600">
               <div className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                <span><strong className="text-slate-800">Primary Hubs:</strong> {market.majorLocations}</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <Tag className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
-                <span><strong className="text-slate-800">Trade & Goods:</strong> {market.activities}</span>
+                <span><strong className="text-slate-800">Primary Hubs:</strong> {primaryHubs}</span>
               </div>
             </div>
           </div>
@@ -263,7 +290,215 @@ export const DayModal: React.FC<DayModalProps> = ({
             )
           )}
 
-          {/* Holidays / Festivals */}
+          {/* MAIN OPTION BELOW ADD HOLIDAY: Private Mark (This Phone Only) */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs gap-2">
+              <span className="text-slate-700 font-medium flex items-center gap-1.5 min-w-0">
+                <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">Private mark for {day} {ENG_MONTHS[month]}? (Phone Only)</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowPrivateMarkBox((prev) => !prev)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition shadow-2xs cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showPrivateMarkBox ? 'Close Private Mark' : 'Private Mark'}</span>
+              </button>
+            </div>
+
+            {/* Expandable Private Mark Box (Categories + Input + Notification ON/OFF) */}
+            {showPrivateMarkBox && (
+              <div className="p-4 rounded-2xl bg-white border-2 border-emerald-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-extrabold text-emerald-950 flex items-center gap-1.5">
+                    <span>🎂 Add Private Mark ({day} {ENG_MONTHS[month]})</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    🔒 Saved on this device only
+                  </span>
+                </div>
+
+                {savedPrivateMsg && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1.5">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{savedPrivateMsg}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleAdd} className="space-y-3">
+                  {/* Category selector */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-bold text-slate-600 text-[11px]">Choose:</span>
+                    {[
+                      { id: 'birthday', label: '🎂 Birthday (Free)' },
+                      { id: 'anniversary', label: '🎉 Anniversary (Free)' },
+                      { id: 'general', label: '📝 Note (Free)' },
+                      { id: 'shopping', label: '🛒 Shopping (Free)' },
+                    ].map(cat => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setNewNoteCategory(cat.id as DayNote['category'])}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          newNoteCategory === cat.id
+                            ? 'bg-[#0e2a3a] text-white shadow-2xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Notification ON / OFF Toggle */}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                        {newNoteNotify ? (
+                          <Bell className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        ) : (
+                          <BellOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        )}
+                        <span>6:00 AM Yearly Notification</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        {newNoteNotify
+                          ? `ON — Every year on ${day} ${ENG_MONTHS[month]} at 6:00 AM, auto-sends "${
+                              newNoteCategory === 'birthday'
+                                ? 'Happy Birthday'
+                                : newNoteCategory === 'anniversary'
+                                ? 'Happy Anniversary'
+                                : 'Private Reminder'
+                            }" on this phone.`
+                          : 'OFF — Saved quietly on your calendar without 6:00 AM alert.'}
+                      </p>
+                      {newNoteNotify && notifPermission === 'denied' && (
+                        <p className="text-[10px] text-rose-700 font-semibold mt-1">
+                          Browser/device notifications are currently blocked. Allow notifications in site settings for morning alerts.
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleToggleNotifySwitch}
+                      role="switch"
+                      aria-checked={newNoteNotify}
+                      className={`px-3 py-1.5 rounded-full text-xs font-black transition flex items-center gap-1.5 shrink-0 cursor-pointer border ${
+                        newNoteNotify
+                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                          : 'bg-slate-200 text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      <span>{newNoteNotify ? 'ON' : 'OFF'}</span>
+                    </button>
+                  </div>
+
+                  {/* Input & Save Button */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newNoteText}
+                      onChange={e => setNewNoteText(e.target.value)}
+                      placeholder={
+                        newNoteCategory === 'birthday'
+                          ? "Whose birthday? (e.g., My Birthday, Mom's Birthday, Bah John...)"
+                          : newNoteCategory === 'anniversary'
+                          ? "Anniversary name (e.g., Wedding Anniversary, Milestone...)"
+                          : newNoteCategory === 'shopping'
+                          ? "Shopping list (e.g., Buy Kwai, ginger, and honey at Iewduh...)"
+                          : "Personal note or private holiday name..."
+                      }
+                      className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newNoteText.trim()}
+                      className="px-4 py-2 rounded-lg bg-[#0e2a3a] text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-40 transition flex items-center gap-1 shrink-0 shadow-xs cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#f1c40f]" />
+                      <span>
+                        {newNoteCategory === 'birthday'
+                          ? 'Save Birthday'
+                          : newNoteCategory === 'anniversary'
+                          ? 'Save Anniversary'
+                          : 'Save'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Existing Private Marks saved for this date */}
+                {notes.length > 0 && (
+                  <div className="pt-2 border-t border-slate-200 space-y-2">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      Saved Private Marks on {day} {ENG_MONTHS[month]} ({notes.length})
+                    </div>
+                    {notes.map((note) => {
+                      const isNotifyOn = Boolean(note.notify);
+                      return (
+                        <div
+                          key={note.id}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-900 truncate">
+                              {note.category === 'birthday'
+                                ? '🎂 '
+                                : note.category === 'anniversary'
+                                ? '🎉 '
+                                : note.category === 'shopping'
+                                ? '🛒 '
+                                : '📝 '}
+                              {note.text}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {onToggleNoteNotification && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextVal = !isNotifyOn;
+                                  if (nextVal) {
+                                    const perm = await requestPrivateNotificationPermission();
+                                    setNotifPermission(perm);
+                                  }
+                                  onToggleNoteNotification(note.id, nextVal);
+                                }}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-black flex items-center gap-1 border cursor-pointer transition ${
+                                  isNotifyOn
+                                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                    : 'bg-slate-200 text-slate-600 border-slate-300'
+                                }`}
+                                title="Toggle 6:00 AM yearly notification"
+                              >
+                                {isNotifyOn ? <Bell className="w-3 h-3" /> : <BellOff className="w-3 h-3" />}
+                                <span>{isNotifyOn ? '6AM ON' : 'OFF'}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => onDeleteNote(dateKey, note.id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                              title="Delete private mark"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Holidays / Festivals (Includes Private Marks on this device styled like real holidays) */}
           {holidays.length > 0 && (
             <div className="space-y-2">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
@@ -273,7 +508,8 @@ export const DayModal: React.FC<DayModalProps> = ({
                 </span>
               </span>
               {holidays.map(h => {
-                const isOwner = !!(
+                const isPrivate = Boolean(h.isPrivateDeviceOnly);
+                const isOwner = !isPrivate && !!(
                   (currentUserId && h.userId && h.userId === currentUserId) ||
                   (currentUserEmail && h.userEmail && h.userEmail.toLowerCase() === currentUserEmail.toLowerCase())
                 );
@@ -282,8 +518,8 @@ export const DayModal: React.FC<DayModalProps> = ({
                 const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
                 const remainingDays = createdTime > 0 ? Math.max(0, Math.ceil((sevenDaysMs - elapsed) / (24 * 60 * 60 * 1000))) : 7;
                 const isWithin7Days = createdTime === 0 || elapsed <= sevenDaysMs;
-                const canEdit = !!onEditHolidayTitle && (isAdmin || (isOwner && isWithin7Days));
-                const canDelete = !!onDeleteHoliday && (isAdmin || isOwner);
+                const canEdit = !isPrivate && !!onEditHolidayTitle && (isAdmin || (isOwner && isWithin7Days));
+                const canDelete = !isPrivate && !!onDeleteHoliday && (isAdmin || isOwner);
                 const isEditingThis = editingHolidayId === h.id;
 
                 return (
@@ -360,6 +596,12 @@ export const DayModal: React.FC<DayModalProps> = ({
                               {h.name}
                             </h4>
                             <div className="flex flex-wrap items-center gap-1.5">
+                              {isPrivate && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-950 border border-indigo-300 shrink-0 flex items-center gap-1">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>Private (Phone Only)</span>
+                                </span>
+                              )}
                               {isOwner && !h.name.toLowerCase().includes('soul') && (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-300 shrink-0">
                                   ⭐ Added by You
@@ -381,7 +623,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                             </div>
                           </div>
 
-                          {isAdmin && h.userEmail && !h.name.toLowerCase().includes('soul') && !ADMIN_EMAILS.some(a => a.toLowerCase() === h.userEmail?.toLowerCase()) && (
+                          {!isPrivate && isAdmin && h.userEmail && !h.name.toLowerCase().includes('soul') && !ADMIN_EMAILS.some(a => a.toLowerCase() === h.userEmail?.toLowerCase()) && (
                             <div className="text-[10px] text-slate-500 font-medium">
                               (Admin view: Added by {h.userEmail})
                               {h.expiryDate && h.badge === '1Y' && (
@@ -444,8 +686,46 @@ export const DayModal: React.FC<DayModalProps> = ({
                           </button>
                         )}
 
-                        {/* Owner & Admin Actions: Edit Name (within 7 days) and Delete anytime */}
-                        {(canEdit || canDelete || (isOwner && !isWithin7Days)) && (
+                        {/* Private Mark Local Actions: Toggle 6:00 AM Alert ON/OFF & Delete */}
+                        {isPrivate && h.privateNoteId && (
+                          <div className="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+                            {onToggleNoteNotification && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextVal = !h.privateNotify;
+                                  if (nextVal) {
+                                    const perm = await requestPrivateNotificationPermission();
+                                    setNotifPermission(perm);
+                                  }
+                                  onToggleNoteNotification(h.privateNoteId!, nextVal);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg font-extrabold text-xs flex items-center gap-1.5 transition border cursor-pointer ${
+                                  h.privateNotify
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                                }`}
+                                title="Toggle annual 6:00 AM notification"
+                              >
+                                {h.privateNotify ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                                <span>{h.privateNotify ? '6:00 AM Alert: ON' : '6:00 AM Alert: OFF'}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => onDeleteNote(dateKey, h.privateNoteId!)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs flex items-center gap-1 transition shadow-2xs cursor-pointer"
+                              title="Delete private holiday from this phone"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Owner & Admin Actions for Public Holidays: Edit Name (within 7 days) and Delete anytime */}
+                        {!isPrivate && (canEdit || canDelete || (isOwner && !isWithin7Days)) && (
                           <div className="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
                               {canEdit && (
@@ -525,146 +805,6 @@ export const DayModal: React.FC<DayModalProps> = ({
               })}
             </div>
           )}
-
-          {/* Personal Phone Events & Notes (Private) */}
-          <div className="space-y-3 pt-2 border-t border-slate-200">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                <span>📱 Private Marks & Notes ({notes.length})</span>
-              </span>
-              <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                🔒 Saved on this phone only
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-950 leading-relaxed">
-              <span className="font-extrabold text-indigo-950 block mb-0.5">🎂 100% Free Personal Marks (Private on this phone):</span>
-              Mark your <strong>Birthday</strong>, family anniversaries, or reminders here. These are saved <strong>only on your phone for free</strong> without any sign-in or payment, just like Google Calendar.
-            </div>
-
-            {/* Note items list */}
-            {notes.length > 0 ? (
-              <div className="space-y-2">
-                {notes.map(note => {
-                  const isBirthday = note.category === 'birthday';
-                  const isAnniversary = note.category === 'anniversary';
-                  const isShopping = note.category === 'shopping';
-
-                  return (
-                    <div
-                      key={note.id}
-                      className={`flex items-start justify-between gap-3 p-3 rounded-xl border transition ${
-                        isBirthday
-                          ? 'border-pink-300 bg-pink-50/70 text-pink-950 shadow-2xs'
-                          : isAnniversary
-                          ? 'border-purple-300 bg-purple-50/70 text-purple-950 shadow-2xs'
-                          : isShopping
-                          ? 'border-teal-300 bg-teal-50/60 text-teal-950 shadow-2xs'
-                          : 'border-slate-200 bg-white text-slate-800 shadow-2xs'
-                      }`}
-                    >
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          {isBirthday && (
-                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-pink-200 text-pink-900 flex items-center gap-1">
-                              <span>🎂</span>
-                              <span>Birthday</span>
-                            </span>
-                          )}
-                          {isAnniversary && (
-                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-200 text-purple-900 flex items-center gap-1">
-                              <span>🎉</span>
-                              <span>Anniversary</span>
-                            </span>
-                          )}
-                          {isShopping && (
-                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-teal-200 text-teal-900 flex items-center gap-1">
-                              <span>🛒</span>
-                              <span>Shopping</span>
-                            </span>
-                          )}
-                          {(!note.category || note.category === 'general' || note.category === 'event' || note.category === 'meeting') && (
-                            <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                              Personal Note
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs leading-relaxed break-words font-medium">
-                          {note.text}
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => onDeleteNote(dateKey, note.id)}
-                        className="text-slate-400 hover:text-rose-600 transition p-1"
-                        title="Delete private note"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-3 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                No personal marks or birthdays saved on your phone for this date yet.
-              </div>
-            )}
-
-            {/* Add note / event form */}
-            <form onSubmit={handleAdd} className="space-y-2 pt-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-bold text-slate-600 text-[11px]">Choose:</span>
-                {[
-                  { id: 'birthday', label: '🎂 Birthday (Free)' },
-                  { id: 'anniversary', label: '🎉 Anniversary (Free)' },
-                  { id: 'general', label: '📝 Note (Free)' },
-                  { id: 'shopping', label: '🛒 Shopping (Free)' },
-                ].map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setNewNoteCategory(cat.id as DayNote['category'])}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      newNoteCategory === cat.id
-                        ? 'bg-[#0e2a3a] text-white shadow-2xs'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newNoteText}
-                  onChange={e => setNewNoteText(e.target.value)}
-                  placeholder={
-                    newNoteCategory === 'birthday'
-                      ? "Whose birthday? (e.g., My Birthday, Mom's Birthday, Bah John...)"
-                      : newNoteCategory === 'anniversary'
-                      ? "Anniversary name (e.g., Wedding Anniversary, Milestone...)"
-                      : newNoteCategory === 'shopping'
-                      ? "Shopping list (e.g., Buy Kwai, ginger, and honey at Iewduh...)"
-                      : "Personal note or reminder..."
-                  }
-                  className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
-                />
-                <button
-                  type="submit"
-                  disabled={!newNoteText.trim()}
-                  className="px-4 py-2 rounded-lg bg-[#0e2a3a] text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-40 transition flex items-center gap-1 shrink-0 shadow-xs cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#f1c40f]" />
-                  <span>
-                    {newNoteCategory === 'birthday' ? 'Save Birthday' : newNoteCategory === 'anniversary' ? 'Save Anniversary' : 'Save'}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
 
         </div>
 

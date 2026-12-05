@@ -30,6 +30,10 @@ export interface Holiday {
   isUserPaid?: boolean;
   expiryDate?: string;
   orderId?: string;
+  isPrivateDeviceOnly?: boolean;
+  privateNoteId?: string;
+  privateCategory?: DayNote['category'];
+  privateNotify?: boolean;
 }
 
 export interface AllHolidayItem {
@@ -77,5 +81,6 @@ export interface DayNote {
   dateKey: string; // YYYY-MM-DD
   text: string;
   category?: 'birthday' | 'anniversary' | 'shopping' | 'event' | 'meeting' | 'general';
+  notify?: boolean; // Annual 6:00 AM private device notification
   createdAt: string;
 }

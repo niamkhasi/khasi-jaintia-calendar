@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -170,15 +170,34 @@ export default function App() {
     deleteHoliday 
   } = useFirebaseHolidays();
 
-  // Notes & Offline status
-  const { notes, addNote, deleteNote, getNotesForDate, hasNotes } = useCalendarNotes();
+  const handleInAppPrivateNotification = useCallback((content: { title: string; body: string }) => {
+    setReviewNoticeToast(`${content.title} — ${content.body}`);
+    setTimeout(() => {
+      setReviewNoticeToast((prev) => (prev && prev.startsWith(content.title) ? null : prev));
+    }, 10000);
+  }, []);
+
+  // Notes (device-only Private Marks) & Offline status
+  const {
+    privateMarksAsHolidays,
+    addNote,
+    deleteNote,
+    toggleNoteNotification,
+    getNotesForDate,
+  } = useCalendarNotes(handleInAppPrivateNotification);
   const isOnline = useOnlineStatus();
+
+  // Combine Firebase holidays + device-only private marks locally for calendar views
+  const calendarHolidays = useMemo(
+    () => [...customHolidays, ...privateMarksAsHolidays],
+    [customHolidays, privateMarksAsHolidays]
+  );
 
   const yearRowRef = useRef<HTMLDivElement>(null);
 
-  // Real today date for holiday detection (including custom holidays from Firebase)
+  // Real today date for holiday detection (including custom holidays + device-only private marks)
   const todayNow = new Date();
-  const todayHolidays = getHolidaysForDate(todayNow.getFullYear(), todayNow.getMonth(), todayNow.getDate(), customHolidays, deletedHolidayKeys);
+  const todayHolidays = getHolidaysForDate(todayNow.getFullYear(), todayNow.getMonth(), todayNow.getDate(), calendarHolidays, deletedHolidayKeys);
   const holidayToday = todayHolidays.length > 0 ? todayHolidays[0] : null;
 
   // Open Add Holiday Flow:
@@ -1196,7 +1215,7 @@ export default function App() {
                 nameMode={nameMode}
                 highlightMarketIdx={highlightMarketIdx}
                 todayPulsing={todayPulsing}
-                customHolidays={customHolidays}
+                customHolidays={calendarHolidays}
                 deletedHolidayKeys={deletedHolidayKeys}
                 getNotesForDate={getNotesForDate}
                 onCurrentDayClick={handleCurrentDayClick}
@@ -1227,7 +1246,7 @@ export default function App() {
                   nameMode={nameMode}
                   highlightMarketIdx={highlightMarketIdx}
                   todayPulsing={false}
-                  customHolidays={customHolidays}
+                  customHolidays={calendarHolidays}
                   deletedHolidayKeys={deletedHolidayKeys}
                   getNotesForDate={getNotesForDate}
                   onCurrentDayClick={handleCurrentDayClick}
@@ -1376,7 +1395,8 @@ export default function App() {
           notes={getNotesForDate(`${selectedDayInfo.year}-${String(selectedDayInfo.month + 1).padStart(2, '0')}-${String(selectedDayInfo.day).padStart(2, '0')}`)}
           onAddNote={addNote}
           onDeleteNote={deleteNote}
-          customHolidays={customHolidays}
+          onToggleNoteNotification={toggleNoteNotification}
+          customHolidays={calendarHolidays}
           deletedHolidayKeys={deletedHolidayKeys}
           currentUserEmail={currentUser?.email || undefined}
           currentUserId={currentUser?.uid || undefined}
@@ -1433,7 +1453,7 @@ export default function App() {
           onViewWish={(hol, y) => {
             setActiveWishHoliday({ holiday: hol, year: y });
           }}
-          customHolidays={customHolidays}
+          customHolidays={calendarHolidays}
           deletedHolidayKeys={deletedHolidayKeys}
           onOpenFirebaseManager={() => setShowHolidayManager(true)}
           onOpenAddHoliday={() => handleOpenAddHoliday()}
@@ -1442,6 +1462,8 @@ export default function App() {
           currentUserId={currentUser?.uid || undefined}
           onEditHolidayTitle={editPaidHolidayTitle}
           onDeleteHoliday={deleteHolidayDoc}
+          onDeletePrivateNote={deleteNote}
+          onTogglePrivateNotify={toggleNoteNotification}
         />
       )}
 

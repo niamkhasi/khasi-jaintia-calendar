@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Sparkles, ArrowRight, Edit3, Trash2, Clock, AlertCircle, Plus } from 'lucide-react';
+import { X, Calendar, Sparkles, ArrowRight, Edit3, Trash2, Clock, AlertCircle, Plus, Lock, Bell, BellOff } from 'lucide-react';
 import { getHolidaysForYear, ENG_MONTHS, KHASI_MONTHS, getCycleForDate } from '../data/khasiCalendarData';
 import { Holiday } from '../types/calendar';
 import { ADMIN_EMAILS } from '../hooks/useFirebaseHolidays';
+import { requestPrivateNotificationPermission } from '../services/privateNotificationService';
 
 interface HolidaysModalProps {
   currentYear: number;
@@ -18,6 +19,8 @@ interface HolidaysModalProps {
   currentUserId?: string;
   onEditHolidayTitle?: (holidayId: string, newTitle: string) => Promise<void>;
   onDeleteHoliday?: (holidayId: string, holidayName?: string) => Promise<void>;
+  onDeletePrivateNote?: (dateKey: string, noteId: string) => void;
+  onTogglePrivateNotify?: (noteId: string, notify: boolean) => void;
 }
 
 export const HolidaysModal: React.FC<HolidaysModalProps> = ({
@@ -33,7 +36,9 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
   currentUserEmail,
   currentUserId,
   onEditHolidayTitle,
-  onDeleteHoliday
+  onDeleteHoliday,
+  onDeletePrivateNote,
+  onTogglePrivateNotify
 }) => {
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [filterType, setFilterType] = useState<string>('all');
@@ -202,7 +207,8 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
         <div className="p-4 max-h-[52vh] overflow-y-auto space-y-2.5">
           {filtered.map(item => {
             const market = getCycleForDate(selectedYear, item.month, item.day);
-            const isOwner = !!(
+            const isPrivate = Boolean(item.isPrivateDeviceOnly);
+            const isOwner = !isPrivate && !!(
               (currentUserId && item.userId && item.userId === currentUserId) ||
               (currentUserEmail && item.userEmail && item.userEmail.toLowerCase() === currentUserEmail.toLowerCase())
             );
@@ -211,8 +217,8 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
             const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
             const remainingDays = createdTime > 0 ? Math.max(0, Math.ceil((sevenDaysMs - elapsed) / (24 * 60 * 60 * 1000))) : 7;
             const isWithin7Days = createdTime === 0 || elapsed <= sevenDaysMs;
-            const canEdit = !!onEditHolidayTitle && (isAdmin || (isOwner && isWithin7Days));
-            const canDelete = !!onDeleteHoliday && (isAdmin || isOwner);
+            const canEdit = !isPrivate && !!onEditHolidayTitle && (isAdmin || (isOwner && isWithin7Days));
+            const canDelete = !isPrivate && !!onDeleteHoliday && (isAdmin || isOwner);
             const isEditingThis = editingHolidayId === item.id;
 
             return (
@@ -286,6 +292,12 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase font-semibold">
                           {item.type}
                         </span>
+                        {isPrivate && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 inline-flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" />
+                            <span>Private (Phone Only)</span>
+                          </span>
+                        )}
                         {isOwner && !item.name.toLowerCase().includes('soul') && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-300">
                             ⭐ Added by You
@@ -337,6 +349,55 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                       <div className="mt-2 text-[11px] text-slate-400">
                         Sngi Iew: <strong className="text-slate-700">{market.khasi}</strong> / {market.pnar}
                       </div>
+
+                      {/* Private phone-only notification toggle & delete */}
+                      {isPrivate && item.privateNoteId && (
+                        <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                          {onTogglePrivateNotify && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextState = !item.privateNotify;
+                                if (nextState) {
+                                  await requestPrivateNotificationPermission();
+                                }
+                                onTogglePrivateNotify(item.privateNoteId!, nextState);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 border transition cursor-pointer ${
+                                item.privateNotify
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                              }`}
+                            >
+                              {item.privateNotify ? (
+                                <>
+                                  <Bell className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>6:00 AM Alert: ON</span>
+                                </>
+                              ) : (
+                                <>
+                                  <BellOff className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>6:00 AM Alert: OFF</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          {onDeletePrivateNote && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const key = `${selectedYear}-${String(item.month + 1).padStart(2, '0')}-${String(item.day).padStart(2, '0')}`;
+                                onDeletePrivateNote(key, item.privateNoteId!);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
 
                       {/* Edit Name & Delete bar for owner or admin */}
                       {(canEdit || canDelete || (isOwner && !isWithin7Days)) && (

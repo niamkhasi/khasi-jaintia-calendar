@@ -53,7 +53,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "The grandest central market in Shillong (Ïewduh / Bara Bazar)",
     pnarMeaning: "Traditional village weekly market (Hat) in Jaiñtia hills",
     significance: "The premier central market day of the Hynniewtrep people, bustling with farmers, artisans, and merchants from all corners.",
-    majorLocations: "Ïewduh (Shillong), rural market centers",
+    majorLocations: "Shillong, Laban, Langkyrdem, Borkhat, Nongjngi, Mookaiaw, Umsohphria, Rangblang, Maweit",
     activities: "Spices, agricultural produce, Ryndia eri silk, tools, textiles, traditional items."
   },
   {
@@ -63,7 +63,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Mid-cycle gathering in sacred groves and rural hills",
     pnarMeaning: "Commercial gathering and barter day in Jaiñtia hills",
     significance: "Follows Ïewduh day. A vibrant market where hill farmers and valley traders bring organic harvests.",
-    majorLocations: "Mawphlang, Mylliem, Raliang",
+    majorLocations: "Nongstoïn, Tyrsad, Laitryngew, Sutnga, Dawki, Namdong, Jowai, Mawhati, Maroit",
     activities: "Fresh mountain greens, wild mushrooms, local tea, honey, and hand-spun wool."
   },
   {
@@ -73,7 +73,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Associated with the Syiemship of Khyrim (Smit)",
     pnarMeaning: "Traditional market and trading fair in Jaiñtia hills",
     significance: "Deep cultural history tied to the royal seat of Smit and indigenous governance.",
-    majorLocations: "Smit, Nongkrem, Ummulong",
+    majorLocations: "Pynursla, Shella, Mawsmai, Wahiajer, Rymbai, Umden, Rambrai, Myrïaw",
     activities: "Ceremonial garments, Ryndia silk, livestock, traditional musical instruments (Duitara, Ksing)."
   },
   {
@@ -83,7 +83,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Traditional wholesale and border trade market",
     pnarMeaning: "Trading eve and fair in Jaiñtia hills",
     significance: "The market gathering for wholesale trade, farm produce, and local exchanges.",
-    majorLocations: "Mawlong, wholesale yards in Shillong and Jaiñtia hills",
+    majorLocations: "Nongpoh, Mawsynram, Lyngkhat, Nartiang, Raliang, Jaraïñ, Muktapur, Markasa, Ingding",
     activities: "Wholesale bulk produce, sacks of Khasi potatoes, oranges, tejpatta, and pine timber."
   },
   {
@@ -93,7 +93,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Trade day in southern ridges and Sohra",
     pnarMeaning: "The grandest central market in Jowai (West Jaiñtia Hills)",
     significance: "A lively market day featuring the great Iawmusiang central market in Jowai alongside southern trade centers.",
-    majorLocations: "Iawmusiang (Jowai), Cherrapunjee (Sohra), Pynursla, Amlarem",
+    majorLocations: "Jowai, Sohra, Langkyrdem, Mawlasnai, Patharkhmah, Nongum",
     activities: "Poultry, smoked river fish, cane craft, iron tools, agricultural produce, and textiles."
   },
   {
@@ -103,7 +103,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Named after the historic Shyllong / Laitlyngkot trading hubs",
     pnarMeaning: "Sacred market day in Jaiñtia hills (Shangpung / Mukhla)",
     significance: "Follows the grand Musiang day. A day for village trade, crafts exchange, and regional barter.",
-    majorLocations: "Laitlyngkot, Laban, Shangpung, Mukhla",
+    majorLocations: "Mawkyrwat, Laitlyngkot, Shangpung, Dawki, Umroi, Nongkhlaw",
     activities: "Hill produce barter, iron implements, woven cane, kitchen ware."
   },
   {
@@ -113,7 +113,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Day of betel nut & forest produce exchange",
     pnarMeaning: "Traditional exchange day in West & East Jaiñtia Hills",
     significance: "Famous for betel leaf (Tympew), areca nut (Kwai), seasonal fruits, and pottery.",
-    majorLocations: "Nongpoh area, Sohra borders, Dawki foothill markets",
+    majorLocations: "Mawryngkneng, Mawngap, Shella, Pynursla, Khliehriat, Mynso, Iooksi, Wahiajer, Tyrso, Kynshi",
     activities: "Trading of Kwai, wild berries, honey, bamboo crafts, and garden vegetables."
   },
   {
@@ -123,7 +123,7 @@ export const CYCLE: MarketDay[] = [
     khasiMeaning: "Agricultural trade & seed exchange day",
     pnarMeaning: "Jaiñtia agrarian barter day",
     significance: "Crucial market for regional farmers trading seeds, black sesame (Neiiong), and legumes.",
-    majorLocations: "Umsning, Bhoirymbong, Nartiang",
+    majorLocations: "Mairang, Langstieh, Smit, Lyngkhat, Muktapur, Khanduli, Barato, Sohkymphor, Wapung, Umsning, Umdohlun",
     activities: "Spices, ginger, black pepper, seed grains, handmade baskets (Khoh)."
   }
 ];

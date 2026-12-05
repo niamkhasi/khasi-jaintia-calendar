@@ -139,7 +139,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
               ) : anniversaryNote ? (
                 <span className="text-[11px] leading-none" title={`Anniversary: ${anniversaryNote.text} (Private on this phone)`}>🎉</span>
               ) : dayHasNotes ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" title="Private note on phone" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title="Private mark on this phone" />
               ) : (
                 <span className="w-1.5 h-1.5" />
               )}
@@ -198,42 +198,37 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
               )}
             </div>
 
-            {/* Public / Paid Holiday title tag with 1Y and ∞ badges */}
+            {/* Holiday & Private Holiday title tags */}
             {hasHoliday && (
-              <div 
-                className={`mt-0.5 text-[8px] md:text-[9px] font-bold truncate px-1 rounded flex items-center justify-center gap-1 ${
-                  holidays[0].badge === '1Y'
-                    ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                    : holidays[0].badge === '∞'
-                    ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
-                    : 'bg-amber-100/90 text-amber-800'
-                }`} 
-                title={`Holiday: ${holidays[0].name}${holidays[0].badge ? ` (${holidays[0].badge === '1Y' ? '1 Year Temporary' : 'Permanent Every Year'})` : ''}`}
-              >
-                {holidays[0].badge && (
-                  <span className={`px-1 rounded font-black text-[7px] md:text-[8px] leading-tight shrink-0 ${
-                    holidays[0].badge === '1Y' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-600 text-white'
-                  }`}>
-                    {holidays[0].badge}
-                  </span>
-                )}
-                <span className="truncate">{holidays[0].name}</span>
-              </div>
-            )}
-
-            {/* Private phone Birthday tag if present */}
-            {!hasHoliday && birthdayNote && (
-              <div className="mt-0.5 text-[8px] md:text-[9px] font-bold text-pink-700 truncate px-1 rounded bg-pink-100/90 flex items-center justify-center gap-0.5" title={`Private Birthday: ${birthdayNote.text}`}>
-                <span>🎂</span>
-                <span className="truncate">{birthdayNote.text}</span>
-              </div>
-            )}
-
-            {/* Private phone Anniversary tag if present */}
-            {!hasHoliday && !birthdayNote && anniversaryNote && (
-              <div className="mt-0.5 text-[8px] md:text-[9px] font-bold text-purple-700 truncate px-1 rounded bg-purple-100/90 flex items-center justify-center gap-0.5" title={`Private Anniversary: ${anniversaryNote.text}`}>
-                <span>🎉</span>
-                <span className="truncate">{anniversaryNote.text}</span>
+              <div className="mt-0.5 space-y-0.5">
+                {holidays.slice(0, 2).map((hol) => (
+                  <div
+                    key={hol.id}
+                    className={`text-[8px] md:text-[9px] font-bold truncate px-1 rounded flex items-center justify-center gap-1 ${
+                      hol.isPrivateDeviceOnly
+                        ? 'bg-amber-100 text-amber-950 border border-amber-300'
+                        : hol.badge === '1Y'
+                        ? 'bg-amber-100 text-amber-950 border border-amber-300'
+                        : hol.badge === '∞'
+                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                        : 'bg-amber-100/90 text-amber-800'
+                    }`}
+                    title={
+                      hol.isPrivateDeviceOnly
+                        ? `Private Holiday (This Phone Only): ${hol.name}`
+                        : `Holiday: ${hol.name}${hol.badge ? ` (${hol.badge === '1Y' ? '1 Year Temporary' : 'Permanent Every Year'})` : ''}`
+                    }
+                  >
+                    {hol.badge && (
+                      <span className={`px-1 rounded font-black text-[7px] md:text-[8px] leading-tight shrink-0 ${
+                        hol.badge === '1Y' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-600 text-white'
+                      }`}>
+                        {hol.badge}
+                      </span>
+                    )}
+                    <span className="truncate">{hol.name}</span>
+                  </div>
+                ))}
               </div>
             )}
           </div>

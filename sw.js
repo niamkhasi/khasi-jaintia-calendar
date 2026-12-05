@@ -1,6 +1,6 @@
 // Service Worker for Khasi Jaintia Calendar
 // Cloudflare Workers Static Assets & PWA compliant
-const CACHE_NAME = "khasi-calendar-v1.7";
+const CACHE_NAME = "khasi-calendar-v1.8";
 
 // Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
@@ -159,6 +159,160 @@ self.addEventListener("fetch", (event) => {
         .catch(() => {
           return new Response("", { status: 408, statusText: "Offline" });
         });
+    })
+  );
+});
+
+// =========================================================================
+// Private Device-Only 6:00 AM Yearly Notifications (IndexedDB + PeriodicSync)
+// =========================================================================
+
+const IDB_NAME = "khasi_calendar_private_db";
+const IDB_VERSION = 1;
+const STORE_MARKS = "private_marks";
+const STORE_NOTIFIED = "notified_log";
+
+function openPrivateDBInSW() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_MARKS)) {
+          db.createObjectStore(STORE_MARKS, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(STORE_NOTIFIED)) {
+          db.createObjectStore(STORE_NOTIFIED, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function formatSWNotification(mark) {
+  const text = (mark.text || "").trim();
+  const lower = text.toLowerCase();
+  if (mark.category === "birthday") {
+    const hasWord = lower.includes("birthday") || lower.includes("bday");
+    return {
+      title: hasWord ? `🎂 Happy Birthday! (${text})` : `🎂 Happy Birthday, ${text}!`,
+      body: `Happy Birthday! Wishing a wonderful, joyful & blessed ${text} today.`
+    };
+  }
+  if (mark.category === "anniversary") {
+    const hasWord = lower.includes("anniversary");
+    return {
+      title: hasWord ? `🎉 Happy Anniversary! (${text})` : `🎉 Happy Anniversary, ${text}!`,
+      body: `Happy Anniversary! Wishing lasting love, joy & blessings for ${text} today.`
+    };
+  }
+  if (mark.category === "shopping") {
+    return {
+      title: `🛒 Reminder: ${text}`,
+      body: `Your private shopping reminder for today: ${text}`
+    };
+  }
+  return {
+    title: `🌟 ${text}`,
+    body: `Your private mark for today: ${text}`
+  };
+}
+
+async function checkSWPrivateNotifications() {
+  const db = await openPrivateDBInSW();
+  if (!db) return;
+
+  try {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const currentDay = now.getDate();
+    if (now.getHours() < 6) {
+      db.close();
+      return;
+    }
+
+    const todaySixAm = new Date(currentYear, currentMonth, currentDay, 6, 0, 0, 0).getTime();
+
+    const marks = await new Promise((resolve) => {
+      const tx = db.transaction(STORE_MARKS, "readonly");
+      const req = tx.objectStore(STORE_MARKS).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+
+    for (const mark of marks) {
+      if (!mark.notify || !mark.dateKey || !mark.dateKey.includes("-")) continue;
+      const parts = mark.dateKey.split("-");
+      const markMonth = (parseInt(parts[1], 10) || 1) - 1;
+      const markDay = parseInt(parts[2], 10) || 1;
+      if (markMonth !== currentMonth || markDay !== currentDay) continue;
+
+      if (mark.createdAt) {
+        const createdTime = new Date(mark.createdAt).getTime();
+        if (!isNaN(createdTime) && createdTime >= todaySixAm) continue;
+      }
+
+      const logKey = `${mark.id}:${currentYear}`;
+      const alreadySent = await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NOTIFIED, "readonly");
+        const req = tx.objectStore(STORE_NOTIFIED).get(logKey);
+        req.onsuccess = () => resolve(Boolean(req.result));
+        req.onerror = () => resolve(false);
+      });
+      if (alreadySent) continue;
+
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NOTIFIED, "readwrite");
+        tx.objectStore(STORE_NOTIFIED).put({ key: logKey, sentAt: new Date().toISOString() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+
+      const content = formatSWNotification(mark);
+      await self.registration.showNotification(content.title, {
+        body: content.body,
+        icon: "/icon-192x192.png?v=20261111",
+        badge: "/icon-192x192.png?v=20261111",
+        tag: `kj-private-${mark.id}-${currentYear}`,
+        data: { url: "/", markId: mark.id }
+      });
+    }
+  } catch {
+    // ignore SW notification error
+  } finally {
+    db.close();
+  }
+}
+
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag === "khasi-private-mark-check") {
+    event.waitUntil(checkSWPrivateNotifications());
+  }
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CHECK_PRIVATE_NOTIFICATIONS") {
+    event.waitUntil(checkSWPrivateNotifications());
+  }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ("focus" in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow("/");
+      }
     })
   );
 });

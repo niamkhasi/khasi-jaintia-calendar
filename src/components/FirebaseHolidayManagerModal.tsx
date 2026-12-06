@@ -229,7 +229,7 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
           ) : (
             <div className="flex items-center gap-2 text-slate-600">
               <ShieldCheck className="w-4 h-4 text-[#f1c40f]" />
-              <span>Admin verification required (<strong>niamkhasi@gmail.com</strong>)</span>
+              <span>Admin verification required (<strong>muniphawa@gmail.com</strong>)</span>
             </div>
           )}
 
@@ -638,7 +638,7 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
                 Administrator Privileges Required
               </h4>
               <p className="text-xs text-amber-900 max-w-md mx-auto leading-relaxed">
-                You are currently signed in as <strong>{currentUser.email}</strong>. Only the calendar administrator (<strong>niamkhasi@gmail.com</strong>) has access to publish public holidays for all users.
+                You are currently signed in as <strong>{currentUser.email}</strong>. Only the calendar administrator (<strong>muniphawa@gmail.com</strong>) has access to publish public holidays for all users.
               </p>
               <div className="p-3.5 bg-white/90 rounded-xl border border-amber-200 text-xs text-slate-700 max-w-md mx-auto text-left space-y-1.5 shadow-2xs">
                 <div className="font-bold text-slate-900 flex items-center gap-1.5">
@@ -663,14 +663,14 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
                 Admin Sign In Required
               </h4>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Only the calendar administrator (<strong>niamkhasi@gmail.com</strong>) can publish public holidays for all users. If you are the administrator, sign in below.
+                Only the calendar administrator (<strong>muniphawa@gmail.com</strong>) can publish public holidays for all users. If you are the administrator, sign in below.
               </p>
               <button
                 onClick={onLogin}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0e2a3a] text-white text-xs font-bold hover:bg-slate-800 transition shadow-sm"
               >
                 <LogIn className="w-3.5 h-3.5 text-[#f1c40f]" />
-                <span>Sign in as Admin (niamkhasi@gmail.com)</span>
+                <span>Sign in as Admin (muniphawa@gmail.com)</span>
               </button>
             </div>
           )}

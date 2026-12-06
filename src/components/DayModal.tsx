@@ -74,8 +74,9 @@ export const DayModal: React.FC<DayModalProps> = ({
   const weekdayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
   const market = getCycleForDate(year, month, day);
   const guideDay = SNGI_IEW_GUIDE_DATA[market.index];
-  const primaryHubs = guideDay
-    ? Array.from(new Set(guideDay.regions.flatMap(r => r.markets))).join(', ')
+  const hynniewTrepHubs = guideDay?.regions.find(r => r.regionKey === 'hynniew_trep')?.markets;
+  const primaryHubs = hynniewTrepHubs && hynniewTrepHubs.length > 0
+    ? hynniewTrepHubs.join(', ')
     : market.majorLocations;
   const holidays = getHolidaysForDate(year, month, day, customHolidays, deletedHolidayKeys);
   const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;

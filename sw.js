@@ -1,6 +1,6 @@
 // Service Worker for Khasi Jaintia Calendar
 // Cloudflare Workers Static Assets & PWA compliant
-const CACHE_NAME = "khasi-calendar-v1.8";
+const CACHE_NAME = "khasi-calendar-v1.9";
 
 // Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
@@ -11,6 +11,8 @@ const urlsToCache = [
   "/khasi-jaintia-logo-2026.png",
   "/logo.png",
   "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
   "/icon-192x192.png",
   "/icon-512x512.png",
   "/pwa-192x192.png",

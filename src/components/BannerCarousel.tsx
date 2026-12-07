@@ -190,8 +190,11 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Banner Container: touches left and right edges like Flipkart */}
-      <div className="w-full h-20 sm:h-24 md:h-28 relative overflow-hidden bg-slate-900">
+      {/* Banner Container: 100% full width, responsive 3/1 aspect ratio without fixed px height */}
+      <div
+        className="w-full relative overflow-hidden bg-slate-900 aspect-[3/1]"
+        style={{ aspectRatio: '3 / 1' }}
+      >
         
         {/* Render all slides in rotation loop with smooth cross-fade */}
         {activeSlides.map((slide, idx) => {
@@ -221,8 +224,8 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
               <img
                 src={slide.banner.imageUrl}
                 alt={slide.banner.title || `Khasi Jaintia Promo Banner ${idx + 1}`}
-                className="w-full h-full object-cover rounded-none block"
-                style={{ borderRadius: '0px' }}
+                className="w-full h-full object-cover object-center rounded-none block"
+                style={{ borderRadius: '0px', objectFit: 'cover' }}
               />
 
               {/* Optional Title Badge if set */}

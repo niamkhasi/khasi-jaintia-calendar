@@ -187,12 +187,19 @@ export function subscribeToBannerConfig(
   const cached = getBannerConfig();
   onUpdate(cached);
 
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return () => {};
+  }
+
   try {
     const bannerDocRef = doc(db, BANNER_SETTINGS_DOC_PATH, BANNER_SETTINGS_DOC_ID);
     
     const unsubscribe = onSnapshot(
       bannerDocRef,
       (snapshot) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (snapshot.metadata.fromCache) return;
+
         if (snapshot.exists()) {
           const liveData = snapshot.data();
           const cleanConfig = sanitizeBannerConfig(liveData);

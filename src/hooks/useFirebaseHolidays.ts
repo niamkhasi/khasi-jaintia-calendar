@@ -6,8 +6,7 @@ import {
   setDoc, 
   deleteDoc,
   query,
-  orderBy,
-  getDocs
+  getDocsFromServer
 } from 'firebase/firestore';
 import { 
   signInWithPopup, 
@@ -19,6 +18,7 @@ import { db, auth, googleProvider, handleFirestoreError, OperationType } from '.
 import { Holiday, AllHolidayItem, HolidayReport } from '../types/calendar';
 import { billingClient } from '../services/billingClient';
 import { holidayApprovalService, NOTIFICATIONS_UPDATED_EVENT } from '../services/holidayApprovalService';
+import { useOnlineStatus } from './useOnlineStatus';
 
 export const ADMIN_EMAILS = ['muniphawa@gmail.com', 'niamkhasi@gmail.com'];
 export const SUPPORT_PHONE = '+917005893341';
@@ -32,6 +32,36 @@ export const LOCAL_STORAGE_ALL_HOLIDAYS = 'kj_all_holidays_local';
 export const LOCAL_STORAGE_CUSTOM_HOLIDAYS = 'kj_custom_holidays_local';
 export const LOCAL_STORAGE_DELETED_HOLIDAYS = 'kj_deleted_holiday_keys';
 export const LOCAL_STORAGE_LAST_SYNCED = 'kj_holidays_last_synced';
+const LOCAL_STORAGE_PENDING_HOLIDAYS = 'kj_pending_paid_holidays_local';
+
+function readPendingPaidHolidays(): AllHolidayItem[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_PENDING_HOLIDAYS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingPaidHolidays(items: AllHolidayItem[]) {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_PENDING_HOLIDAYS, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+function mergeServerAndPendingHolidays(serverList: AllHolidayItem[]): AllHolidayItem[] {
+  const pending = readPendingPaidHolidays();
+  if (pending.length === 0) return serverList;
+  const serverIds = new Set(serverList.map((item) => item.id));
+  const unsynced = pending.filter((item) => !serverIds.has(item.id));
+  if (unsynced.length !== pending.length) {
+    writePendingPaidHolidays(unsynced);
+  }
+  return [...unsynced, ...serverList];
+}
 
 
 export function useFirebaseHolidays() {
@@ -74,9 +104,12 @@ export function useFirebaseHolidays() {
   const [reports, setReports] = useState<HolidayReport[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // If we already have cached holidays in localStorage, don't block UI with loading: true
+  const isOnline = useOnlineStatus();
+
+  // If offline or already cached in localStorage, show immediately without blocking
   const [loading, setLoading] = useState<boolean>(() => {
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
       const hasAll = !!localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
       const hasCustom = !!localStorage.getItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS);
       return !(hasAll || hasCustom);
@@ -127,9 +160,26 @@ export function useFirebaseHolidays() {
     };
   }, []);
 
-  // 1. Listen to all_holidays collection in real-time
+  // Flush any offline-created holidays to Firestore when online
+  const flushPendingHolidays = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const pending = readPendingPaidHolidays();
+    if (pending.length === 0) return;
+
+    const remaining: AllHolidayItem[] = [];
+    for (const item of pending) {
+      try {
+        await setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, item.id), item);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    writePendingPaidHolidays(remaining);
+  }, []);
+
+  // 1. Listen to all_holidays collection ONLY when online; never overwrite localStorage with cache/errors
   useEffect(() => {
-    // Sync approval service with initial data
+    // Sync approval service with initial localStorage data immediately
     try {
       const localData = localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
       if (localData) {
@@ -141,13 +191,24 @@ export function useFirebaseHolidays() {
       // ignore
     }
 
+    if (!isOnline) {
+      setLoading(false);
+      return;
+    }
+
+    flushPendingHolidays();
+
     const colRef = collection(db, ALL_HOLIDAYS_COLLECTION);
     const q = query(colRef);
 
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const list: AllHolidayItem[] = snapshot.docs.map((d) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        // Only update localStorage when genuine server data arrives (never from empty offline cache)
+        if (snapshot.metadata.fromCache) return;
+
+        const serverList: AllHolidayItem[] = snapshot.docs.map((d) => {
           const data = d.data();
           return {
             id: d.id,
@@ -166,12 +227,13 @@ export function useFirebaseHolidays() {
           };
         });
 
-        setAllPaidHolidays(list);
-        holidayApprovalService.syncWithHolidaysList(list);
+        const mergedList = mergeServerAndPendingHolidays(serverList);
+        setAllPaidHolidays(mergedList);
+        holidayApprovalService.syncWithHolidaysList(mergedList);
         setPendingNotificationsCount(holidayApprovalService.getPendingCount());
         const timestamp = new Date().toISOString();
         try {
-          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(list));
+          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(mergedList));
           localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
           setLastSyncedTime(timestamp);
         } catch {
@@ -180,23 +242,27 @@ export function useFirebaseHolidays() {
         setLoading(false);
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, ALL_HOLIDAYS_COLLECTION);
-        // Do not overwrite cached holidays on network error
+        console.warn('Offline or error reading all_holidays (preserving localStorage cache):', err);
         setError(err.message);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [isOnline, flushPendingHolidays]);
 
-  // 2. Listen to custom_holidays collection in real-time
+  // 2. Listen to custom_holidays collection ONLY when online; never overwrite localStorage with cache/errors
   useEffect(() => {
+    if (!isOnline) return;
+
     const colRef = collection(db, CUSTOM_HOLIDAYS_COLLECTION);
 
     const unsubscribe = onSnapshot(
       colRef,
       (snapshot) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (snapshot.metadata.fromCache) return;
+
         const list: Holiday[] = snapshot.docs.map((d) => {
           const data = d.data();
           return {
@@ -224,33 +290,34 @@ export function useFirebaseHolidays() {
         }
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, CUSTOM_HOLIDAYS_COLLECTION);
-        console.warn('Error fetching custom_holidays (using local cache if available):', err);
+        console.warn('Error fetching custom_holidays (preserving localStorage cache):', err);
       }
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [isOnline]);
 
-  // Active sync function: downloads all collections and updates localStorage
+  // Active sync function: downloads fresh server collections when online and updates localStorage
   const syncWithFirebase = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return;
     }
     setIsSyncing(true);
     try {
+      await flushPendingHolidays();
+
       const allRef = collection(db, ALL_HOLIDAYS_COLLECTION);
       const customRef = collection(db, CUSTOM_HOLIDAYS_COLLECTION);
       const delRef = collection(db, DELETED_HOLIDAYS_COLLECTION);
 
       const [allSnap, customSnap, delSnap] = await Promise.all([
-        getDocs(allRef).catch(() => null),
-        getDocs(customRef).catch(() => null),
-        getDocs(delRef).catch(() => null)
+        getDocsFromServer(allRef).catch(() => null),
+        getDocsFromServer(customRef).catch(() => null),
+        getDocsFromServer(delRef).catch(() => null)
       ]);
 
-      if (allSnap && !allSnap.empty) {
-        const list: AllHolidayItem[] = allSnap.docs.map((d) => {
+      if (allSnap && !allSnap.metadata.fromCache) {
+        const serverList: AllHolidayItem[] = allSnap.docs.map((d) => {
           const data = d.data();
           return {
             id: d.id,
@@ -268,15 +335,16 @@ export function useFirebaseHolidays() {
             wishEnglish: data.wishEnglish
           };
         });
-        setAllPaidHolidays(list);
-        holidayApprovalService.syncWithHolidaysList(list);
+        const mergedList = mergeServerAndPendingHolidays(serverList);
+        setAllPaidHolidays(mergedList);
+        holidayApprovalService.syncWithHolidaysList(mergedList);
         setPendingNotificationsCount(holidayApprovalService.getPendingCount());
         try {
-          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(list));
+          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(mergedList));
         } catch {}
       }
 
-      if (customSnap && !customSnap.empty) {
+      if (customSnap && !customSnap.metadata.fromCache) {
         const list: Holiday[] = customSnap.docs.map((d) => {
           const data = d.data();
           return {
@@ -299,7 +367,7 @@ export function useFirebaseHolidays() {
         } catch {}
       }
 
-      if (delSnap && !delSnap.empty) {
+      if (delSnap && !delSnap.metadata.fromCache) {
         const keys: string[] = [];
         delSnap.docs.forEach((d) => {
           keys.push(d.id);
@@ -314,19 +382,21 @@ export function useFirebaseHolidays() {
         } catch {}
       }
 
-      const timestamp = new Date().toISOString();
-      try {
-        localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
-        setLastSyncedTime(timestamp);
-      } catch {}
+      if (allSnap || customSnap || delSnap) {
+        const timestamp = new Date().toISOString();
+        try {
+          localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
+          setLastSyncedTime(timestamp);
+        } catch {}
 
-      window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp } }));
+        window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp } }));
+      }
     } catch (e) {
-      console.warn('Sync with Firebase encountered an issue:', e);
+      console.warn('Sync with Firebase encountered an issue (local cache preserved):', e);
     } finally {
       setIsSyncing(false);
     }
-  }, []);
+  }, [flushPendingHolidays]);
 
   // Auto-sync whenever internet comes back online
   useEffect(() => {
@@ -344,12 +414,17 @@ export function useFirebaseHolidays() {
   }, [syncWithFirebase]);
 
 
-  // 3. Listen to deleted_holidays collection in real-time
+  // 3. Listen to deleted_holidays collection ONLY when online
   useEffect(() => {
+    if (!isOnline) return;
+
     const colRef = collection(db, DELETED_HOLIDAYS_COLLECTION);
     const unsubscribe = onSnapshot(
       colRef,
       (snapshot) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (snapshot.metadata.fromCache) return;
+
         const keys: string[] = [];
         snapshot.docs.forEach((d) => {
           keys.push(d.id);
@@ -366,16 +441,16 @@ export function useFirebaseHolidays() {
         }
       },
       (err) => {
-        console.warn('Error fetching deleted_holidays:', err);
+        console.warn('Error fetching deleted_holidays (preserving local cache):', err);
       }
     );
     return () => unsubscribe();
-  }, []);
+  }, [isOnline]);
 
-  // 4. Listen to reports if admin
+  // 4. Listen to reports if admin and online
   useEffect(() => {
-    if (!isAdmin) {
-      setReports([]);
+    if (!isAdmin || !isOnline) {
+      if (!isAdmin) setReports([]);
       return;
     }
     const colRef = collection(db, REPORTS_COLLECTION);
@@ -393,7 +468,7 @@ export function useFirebaseHolidays() {
       }
     );
     return () => unsubscribe();
-  }, [isAdmin]);
+  }, [isAdmin, isOnline]);
 
   // Convert all_holidays items into Holiday objects for the calendar & holidays list:
   // - Exclude deleted, denied or expired items
@@ -577,13 +652,18 @@ export function useFirebaseHolidays() {
       setPendingNotificationsCount(holidayApprovalService.getPendingCount());
     }
 
-    // 4. Save to Firestore if connected
-    try {
-      if (typeof navigator === 'undefined' || navigator.onLine) {
+    // 4. Save to Firestore if connected (otherwise queue locally so it syncs when back online)
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      try {
         await setDoc(docRef, newRecord);
+      } catch (err: unknown) {
+        console.warn('Firestore setDoc deferred (queued locally in localStorage):', err);
+        const pending = readPendingPaidHolidays();
+        writePendingPaidHolidays([newRecord, ...pending.filter(p => p.id !== docId)]);
       }
-    } catch (err: unknown) {
-      console.warn('Firestore setDoc deferred (saved locally):', err);
+    } else {
+      const pending = readPendingPaidHolidays();
+      writePendingPaidHolidays([newRecord, ...pending.filter(p => p.id !== docId)]);
     }
 
     return newRecord;
@@ -709,7 +789,13 @@ export function useFirebaseHolidays() {
       const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, holidayId);
       try {
         await deleteDoc(docRef);
-        setCustomHolidays(prev => prev.filter(h => h.id !== holidayId));
+        setCustomHolidays(prev => {
+          const updated = prev.filter(h => h.id !== holidayId);
+          try {
+            localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
       } catch (err: unknown) {
         handleFirestoreError(err, OperationType.DELETE, `${CUSTOM_HOLIDAYS_COLLECTION}/${holidayId}`);
         throw err;
@@ -818,6 +904,27 @@ export function useFirebaseHolidays() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
+    const localHoliday: Holiday = {
+      id: docId,
+      name: payload.name,
+      khasiName: payload.khasiName,
+      day: payload.day,
+      month: payload.month,
+      year: payload.year,
+      isFixed: payload.year === 0,
+      type: payload.type,
+      description: payload.description,
+      wishKhasi: payload.wishKhasi,
+      wishEnglish: payload.wishEnglish
+    };
+    setCustomHolidays(prev => {
+      const updated = [localHoliday, ...prev.filter(h => h.id !== docId)];
+      try {
+        localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
     try {
       await setDoc(docRef, payload);
     } catch (err: unknown) {
@@ -855,6 +962,25 @@ export function useFirebaseHolidays() {
     };
     try {
       await setDoc(docRef, payload, { merge: true });
+      setCustomHolidays(prev => {
+        const updated = prev.map(h => h.id === id ? {
+          ...h,
+          name: payload.name,
+          khasiName: payload.khasiName,
+          day: payload.day,
+          month: payload.month,
+          year: payload.year,
+          isFixed: payload.year === 0,
+          type: payload.type,
+          description: payload.description,
+          wishKhasi: payload.wishKhasi,
+          wishEnglish: payload.wishEnglish
+        } : h);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
     } catch (err: unknown) {
       handleFirestoreError(err, OperationType.UPDATE, `${CUSTOM_HOLIDAYS_COLLECTION}/${id}`);
       throw err;
@@ -868,6 +994,13 @@ export function useFirebaseHolidays() {
     const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, id);
     try {
       await deleteDoc(docRef);
+      setCustomHolidays(prev => {
+        const updated = prev.filter(h => h.id !== id);
+        try {
+          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
     } catch (err: unknown) {
       handleFirestoreError(err, OperationType.DELETE, `${CUSTOM_HOLIDAYS_COLLECTION}/${id}`);
       throw err;

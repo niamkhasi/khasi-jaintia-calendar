@@ -9,6 +9,9 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 export async function testConnection() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -17,7 +20,9 @@ export async function testConnection() {
     }
   }
 }
-testConnection();
+if (typeof navigator === 'undefined' || navigator.onLine) {
+  testConnection();
+}
 
 export enum OperationType {
   CREATE = 'create',

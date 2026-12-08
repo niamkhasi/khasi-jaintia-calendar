@@ -22,6 +22,8 @@ import {
   getBannerConfig, 
   saveBannerConfigToFirestore, 
   processBannerImageFile,
+  isCustomBannerScheduledToday,
+  getTodayLocalDateStr,
   DEFAULT_GOOGLE_ADS_CONFIG
 } from '../services/bannerService';
 
@@ -39,14 +41,21 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
     const fixedSlots: BannerItem[] = [0, 1, 2].map(slotIdx => {
       const existing = base.banners && base.banners[slotIdx];
       return existing
-        ? { ...existing, id: `banner_${slotIdx + 1}` }
+        ? {
+            ...existing,
+            id: `banner_${slotIdx + 1}`,
+            startDate: existing.startDate || '',
+            endDate: existing.endDate || ''
+          }
         : {
             id: `banner_${slotIdx + 1}`,
             imageUrl: '',
             title: '',
             link: '',
             enabled: true,
-            durationSeconds: base.customBannerDurationSeconds || 10
+            durationSeconds: base.customBannerDurationSeconds || 10,
+            startDate: '',
+            endDate: ''
           };
     });
     return {
@@ -73,7 +82,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
         title: '',
         link: '',
         enabled: true,
-        durationSeconds: config.customBannerDurationSeconds || 10
+        durationSeconds: config.customBannerDurationSeconds || 10,
+        startDate: '',
+        endDate: ''
       }
     );
   };
@@ -87,7 +98,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
         title: '',
         link: '',
         enabled: true,
-        durationSeconds: config.customBannerDurationSeconds || 10
+        durationSeconds: config.customBannerDurationSeconds || 10,
+        startDate: '',
+        endDate: ''
       });
     }
     updated[slotIdx] = {
@@ -110,7 +123,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
         title: '',
         link: '',
         enabled: true,
-        durationSeconds: config.customBannerDurationSeconds || 10
+        durationSeconds: config.customBannerDurationSeconds || 10,
+        startDate: '',
+        endDate: ''
       });
     }
     updated[slotIdx] = {
@@ -119,7 +134,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
       title: '',
       link: '',
       enabled: false,
-      durationSeconds: config.customBannerDurationSeconds || 10
+      durationSeconds: config.customBannerDurationSeconds || 10,
+      startDate: '',
+      endDate: ''
     };
     setConfig(prev => ({
       ...prev,
@@ -157,7 +174,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
           title: '',
           link: '',
           enabled: false,
-          durationSeconds: config.customBannerDurationSeconds || 10
+          durationSeconds: config.customBannerDurationSeconds || 10,
+          startDate: '',
+          endDate: ''
         };
         return {
           ...b,
@@ -165,7 +184,9 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
           enabled: typeof b.enabled === 'boolean' ? b.enabled : true,
           durationSeconds: (b.durationSeconds && b.durationSeconds >= 5 && b.durationSeconds <= 60)
             ? b.durationSeconds
-            : (config.customBannerDurationSeconds || 10)
+            : (config.customBannerDurationSeconds || 10),
+          startDate: b.startDate || '',
+          endDate: b.endDate || ''
         };
       });
 
@@ -196,6 +217,7 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
 
   const isGoogleAdsOn = Boolean(config.googleAds && config.googleAds.enabled);
   const globalDuration = config.customBannerDurationSeconds || 10;
+  const todayStr = getTodayLocalDateStr();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
@@ -269,31 +291,43 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
               
-              {/* Custom 1 Toggle */}
-              {(() => {
-                const b1 = getBannerForSlot(0);
-                const isB1On = b1.enabled !== false;
-                const hasImg = Boolean(b1.imageUrl && b1.imageUrl.trim());
-                const dur = b1.durationSeconds || globalDuration;
+              {/* Custom 1, 2, 3 Quick Toggles */}
+              {[0, 1, 2].map((slotIdx) => {
+                const b = getBannerForSlot(slotIdx);
+                const isBOn = b.enabled !== false;
+                const hasImg = Boolean(b.imageUrl && b.imageUrl.trim());
+                const dur = b.durationSeconds || globalDuration;
+                const isActiveToday = isCustomBannerScheduledToday(b, todayStr);
+                const isScheduledOutsideToday = isBOn && hasImg && !isActiveToday;
                 return (
-                  <div className={`p-3 rounded-xl border transition flex flex-col justify-between ${
-                    isB1On && hasImg ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200'
+                  <div key={`quick-${slotIdx}`} className={`p-3 rounded-xl border transition flex flex-col justify-between ${
+                    isActiveToday
+                      ? 'bg-emerald-50/70 border-emerald-300'
+                      : isScheduledOutsideToday
+                      ? 'bg-amber-50/70 border-amber-300'
+                      : 'bg-slate-50 border-slate-200'
                   }`}>
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-900 text-xs">Custom 1</span>
+                      <span className="font-extrabold text-slate-900 text-xs">Custom {slotIdx + 1}</span>
                       <span className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                        isB1On && hasImg ? 'bg-emerald-200 text-emerald-950' : 'bg-slate-200 text-slate-600'
+                        isActiveToday
+                          ? 'bg-emerald-200 text-emerald-950'
+                          : isScheduledOutsideToday
+                          ? 'bg-amber-200 text-amber-950'
+                          : 'bg-slate-200 text-slate-600'
                       }`}>
-                        {isB1On && hasImg ? `ON (${dur}s)` : 'OFF'}
+                        {isActiveToday ? `ON (${dur}s)` : isScheduledOutsideToday ? 'Scheduled' : 'OFF'}
                       </span>
                     </div>
                     <div className="pt-2 flex items-center justify-between">
-                      <span className="text-[10px] text-slate-500">{hasImg ? 'Ready' : 'No Image'}</span>
+                      <span className="text-[10px] text-slate-500">
+                        {!hasImg ? 'No Image' : isScheduledOutsideToday ? 'Outside Dates' : 'Ready'}
+                      </span>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={isB1On}
-                          onChange={e => handleUpdateSlot(0, { enabled: e.target.checked })}
+                          checked={isBOn}
+                          onChange={e => handleUpdateSlot(slotIdx, { enabled: e.target.checked })}
                           className="sr-only peer"
                         />
                         <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#1A5C3A]"></div>
@@ -301,75 +335,7 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                     </div>
                   </div>
                 );
-              })()}
-
-              {/* Custom 2 Toggle */}
-              {(() => {
-                const b2 = getBannerForSlot(1);
-                const isB2On = b2.enabled !== false;
-                const hasImg = Boolean(b2.imageUrl && b2.imageUrl.trim());
-                const dur = b2.durationSeconds || globalDuration;
-                return (
-                  <div className={`p-3 rounded-xl border transition flex flex-col justify-between ${
-                    isB2On && hasImg ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200'
-                  }`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-900 text-xs">Custom 2</span>
-                      <span className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                        isB2On && hasImg ? 'bg-emerald-200 text-emerald-950' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {isB2On && hasImg ? `ON (${dur}s)` : 'OFF'}
-                      </span>
-                    </div>
-                    <div className="pt-2 flex items-center justify-between">
-                      <span className="text-[10px] text-slate-500">{hasImg ? 'Ready' : 'No Image'}</span>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isB2On}
-                          onChange={e => handleUpdateSlot(1, { enabled: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#1A5C3A]"></div>
-                      </label>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Custom 3 Toggle */}
-              {(() => {
-                const b3 = getBannerForSlot(2);
-                const isB3On = b3.enabled !== false;
-                const hasImg = Boolean(b3.imageUrl && b3.imageUrl.trim());
-                const dur = b3.durationSeconds || globalDuration;
-                return (
-                  <div className={`p-3 rounded-xl border transition flex flex-col justify-between ${
-                    isB3On && hasImg ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200'
-                  }`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-900 text-xs">Custom 3</span>
-                      <span className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                        isB3On && hasImg ? 'bg-emerald-200 text-emerald-950' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {isB3On && hasImg ? `ON (${dur}s)` : 'OFF'}
-                      </span>
-                    </div>
-                    <div className="pt-2 flex items-center justify-between">
-                      <span className="text-[10px] text-slate-500">{hasImg ? 'Ready' : 'No Image'}</span>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isB3On}
-                          onChange={e => handleUpdateSlot(2, { enabled: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#1A5C3A]"></div>
-                      </label>
-                    </div>
-                  </div>
-                );
-              })()}
+              })}
 
               {/* 4th Box: Google Ads Toggle */}
               <div className={`p-3 rounded-xl border transition flex flex-col justify-between ${
@@ -490,7 +456,7 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                 Custom Banners 1, 2, 3:
               </span>
               <span className="text-[11px] text-slate-500">
-                Recommended size: 1200 x 400 pixels
+                Full width • Any height (no crop)
               </span>
             </div>
 
@@ -500,6 +466,7 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
               const isProcessing = processingSlot === slotIdx;
               const isSlotOn = banner.enabled !== false;
               const slotDuration = banner.durationSeconds || globalDuration;
+              const isSlotScheduledToday = isCustomBannerScheduledToday(banner, todayStr);
 
               return (
                 <div
@@ -507,7 +474,7 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                   className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-2xs"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="w-5 h-5 rounded-full bg-[#1A5C3A] text-white font-extrabold text-[10px] flex items-center justify-center">
                         {slotIdx + 1}
                       </span>
@@ -515,8 +482,14 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                         Custom Banner {slotIdx + 1}
                       </span>
                       {hasImage && (
-                        <span className="px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black">
-                          Ready ({slotDuration}s)
+                        <span className={`px-2 py-0.2 rounded-full text-[10px] font-black ${
+                          isSlotOn && !isSlotScheduledToday
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}>
+                          {isSlotOn && !isSlotScheduledToday
+                            ? `Scheduled (${slotDuration}s)`
+                            : `Ready (${slotDuration}s)`}
                         </span>
                       )}
                     </div>
@@ -551,18 +524,26 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Image Preview / Upload Area */}
+                  {/* Image Preview / Upload Area: Full width, auto height matching uploaded banner with no crop & no empty space */}
                   <div>
                     {hasImage ? (
-                      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group">
+                      <div
+                        onClick={() => fileInputRefs[slotIdx].current?.click()}
+                        className="relative w-full rounded-xl overflow-hidden border border-slate-200 group cursor-pointer"
+                      >
                         <img
                           src={banner.imageUrl}
                           alt={`Banner ${slotIdx + 1}`}
-                          className="w-full h-24 object-cover"
+                          className="w-full h-auto block"
+                          style={{ width: '100%', height: 'auto', objectFit: 'contain', display: 'block' }}
                         />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
                           <button
-                            onClick={() => fileInputRefs[slotIdx].current?.click()}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              fileInputRefs[slotIdx].current?.click();
+                            }}
                             className="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold shadow-md cursor-pointer hover:bg-slate-100 transition"
                           >
                             Change Image
@@ -572,14 +553,14 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                     ) : (
                       <div 
                         onClick={() => fileInputRefs[slotIdx].current?.click()}
-                        className="w-full h-24 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#1A5C3A] bg-slate-50 hover:bg-emerald-50/40 transition flex flex-col items-center justify-center gap-1.5 cursor-pointer text-slate-500"
+                        className="w-full py-5 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#1A5C3A] bg-slate-50 hover:bg-emerald-50/40 transition flex flex-col items-center justify-center gap-1.5 cursor-pointer text-slate-500"
                       >
                         <Upload className="w-5 h-5 text-slate-400" />
                         <span className="font-bold text-xs text-slate-700">
                           {isProcessing ? 'Processing image...' : `Upload Image for Banner ${slotIdx + 1}`}
                         </span>
                         <span className="text-[10px] text-slate-400">
-                          Click to select PNG or JPEG (Auto-fit full screen)
+                          Click to select PNG or JPEG (Full width, auto height)
                         </span>
                       </div>
                     )}
@@ -640,6 +621,32 @@ export const BannerSettingsModal: React.FC<BannerSettingsModalProps> = ({
                         />
                         <span className="text-slate-500 text-[10px] font-semibold">sec (5–60s)</span>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Banner Start Date & End Date Schedule */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-600 block mb-1">
+                        Start Date (Optional):
+                      </label>
+                      <input
+                        type="date"
+                        value={banner.startDate || ''}
+                        onChange={e => handleUpdateSlot(slotIdx, { startDate: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#1A5C3A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-600 block mb-1">
+                        End Date (Optional):
+                      </label>
+                      <input
+                        type="date"
+                        value={banner.endDate || ''}
+                        onChange={e => handleUpdateSlot(slotIdx, { endDate: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#1A5C3A]"
+                      />
                     </div>
                   </div>
                 </div>

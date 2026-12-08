@@ -8,6 +8,8 @@ export interface BannerItem {
   link?: string;
   enabled?: boolean; // ON / OFF for this specific custom banner
   durationSeconds?: number; // Custom duration from 5 to 60 seconds for this banner
+  startDate?: string; // Optional YYYY-MM-DD start date for this banner
+  endDate?: string; // Optional YYYY-MM-DD end date for this banner
 }
 
 export interface GoogleAdConfig {
@@ -114,7 +116,9 @@ export function sanitizeBannerConfig(raw: any): BannerConfig {
           enabled: typeof b.enabled === 'boolean' ? b.enabled : true,
           durationSeconds: !isNaN(itemDuration) && itemDuration >= 5 && itemDuration <= 60 
             ? Math.round(itemDuration) 
-            : undefined
+            : undefined,
+          startDate: typeof b.startDate === 'string' ? b.startDate : '',
+          endDate: typeof b.endDate === 'string' ? b.endDate : ''
         };
       })
     : DEFAULT_BANNER_CONFIG.banners;
@@ -243,7 +247,9 @@ export async function saveBannerConfigToFirestore(config: BannerConfig): Promise
       title: b.title || '',
       link: b.link || '',
       enabled: b.enabled !== false,
-      durationSeconds: b.durationSeconds || cleanConfig.customBannerDurationSeconds
+      durationSeconds: b.durationSeconds || cleanConfig.customBannerDurationSeconds,
+      startDate: b.startDate || '',
+      endDate: b.endDate || ''
     })),
     googleAds: {
       enabled: cleanConfig.googleAds.enabled !== false,
@@ -272,27 +278,36 @@ export async function saveBannerConfigToFirestore(config: BannerConfig): Promise
   }
 }
 
+export function getTodayLocalDateStr(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isCustomBannerScheduledToday(
+  banner: BannerItem,
+  todayStr: string = getTodayLocalDateStr()
+): boolean {
+  if (banner.enabled === false) return false;
+  if (!banner.imageUrl || !banner.imageUrl.trim()) return false;
+  if (banner.startDate && todayStr < banner.startDate) return false;
+  if (banner.endDate && todayStr > banner.endDate) return false;
+  return true;
+}
+
 /**
  * Checks if the banner carousel should display today:
  * 1. Master toggle must be enabled
- * 2. Must have at least 1 active item (either an enabled custom banner OR enabled Google Ads)
- * 3. Today's date must be within [startDate, endDate] if set
+ * 2. Must have at least 1 active item (either an enabled custom banner scheduled for today OR enabled Google Ads)
+ * 3. Today's date must be within global [startDate, endDate] if set
  * 4. If all 4 are OFF, returns false (View.GONE, no empty space)
  */
 export function isBannerActiveToday(config: BannerConfig): boolean {
   if (!config.enabled) return false;
-  
-  const validCustomBanners = (config.banners || []).filter(
-    b => b.enabled !== false && Boolean(b.imageUrl && b.imageUrl.trim())
-  );
-  const isGoogleAdsActive = Boolean(config.googleAds && config.googleAds.enabled);
 
-  // If all 4 are OFF (no active custom banners and no active Google Ads), hide completely
-  if (validCustomBanners.length === 0 && !isGoogleAdsActive) {
-    return false;
-  }
-
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalDateStr();
 
   if (config.startDate && todayStr < config.startDate) {
     return false;
@@ -302,11 +317,21 @@ export function isBannerActiveToday(config: BannerConfig): boolean {
     return false;
   }
 
+  const validCustomBanners = (config.banners || []).filter(
+    b => isCustomBannerScheduledToday(b, todayStr)
+  );
+  const isGoogleAdsActive = Boolean(config.googleAds && config.googleAds.enabled);
+
+  // If all 4 are OFF (no active custom banners and no active Google Ads), hide completely
+  if (validCustomBanners.length === 0 && !isGoogleAdsActive) {
+    return false;
+  }
+
   return true;
 }
 
 /**
- * Resizes an uploaded image file to max 1200x400 (or 3:1 ratio)
+ * Scales down an uploaded image only if larger than 1200x1200 while preserving exact aspect ratio
  * and outputs a compressed JPEG data URL for smooth Firestore & local storage.
  */
 export function processBannerImageFile(file: File): Promise<string> {
@@ -318,12 +343,12 @@ export function processBannerImageFile(file: File): Promise<string> {
       img.onerror = () => reject(new Error('Failed to load image'));
       img.onload = () => {
         const maxWidth = 1200;
-        const maxHeight = 400;
+        const maxHeight = 1200;
 
         let width = img.width;
         let height = img.height;
 
-        // Scale down if exceeds max dimensions
+        // Scale down proportionally only if exceeds max dimensions
         if (width > maxWidth || height > maxHeight) {
           const ratio = Math.min(maxWidth / width, maxHeight / height);
           width = Math.round(width * ratio);

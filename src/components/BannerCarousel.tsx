@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BannerItem, BannerConfig, GoogleAdConfig } from '../services/bannerService';
+import {
+  BannerItem,
+  BannerConfig,
+  GoogleAdConfig,
+  getTodayLocalDateStr,
+  isCustomBannerScheduledToday
+} from '../services/bannerService';
 
 interface BannerCarouselProps {
   config: BannerConfig;
@@ -33,6 +39,7 @@ const GoogleAdSenseSlide: React.FC = () => {
     <div
       id="googleBanner"
       className="w-full h-full bg-slate-950 text-white flex items-center justify-center relative overflow-hidden select-none border-y border-amber-400/20"
+      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
     >
       {/* Background subtle glow effect */}
       <div className="absolute -right-8 -top-8 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -81,10 +88,11 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
   config,
   onAutoDisappear,
 }) => {
-  // 1. Gather all active custom banners (Banner 1, Banner 2, Banner 3)
+  // 1. Gather all active custom banners (Banner 1, Banner 2, Banner 3) scheduled for today
+  const todayStr = getTodayLocalDateStr();
   const seenSlideIds = new Set<string>();
   const customSlides: CarouselSlide[] = (config.banners || [])
-    .filter(b => b.enabled !== false && Boolean(b.imageUrl && b.imageUrl.trim()))
+    .filter(b => isCustomBannerScheduledToday(b, todayStr))
     .map((b, idx) => {
       const bannerSec = (b.durationSeconds && b.durationSeconds >= 5 && b.durationSeconds <= 60)
         ? b.durationSeconds
@@ -190,13 +198,10 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Banner Container: 100% full width, responsive 3/1 aspect ratio without fixed px height */}
-      <div
-        className="w-full relative overflow-hidden bg-slate-900 aspect-[3/1]"
-        style={{ aspectRatio: '3 / 1' }}
-      >
+      {/* Banner Container: Custom banners auto-size (width 100%, height auto, no empty gap); Google Ads uses separate 4:1 box */}
+      <div className="w-full relative overflow-hidden">
         
-        {/* Render all slides in rotation loop with smooth cross-fade */}
+        {/* Render active slide in normal document flow so container height always matches the visible banner */}
         {activeSlides.map((slide, idx) => {
           const isActive = idx === activeIndex;
 
@@ -204,11 +209,14 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
             return (
               <div
                 key={`slide-${slide.id}-${idx}`}
-                className={`w-full h-full absolute inset-0 transition-opacity duration-500 ${
-                  isActive ? 'opacity-100 pointer-events-auto z-10' : 'opacity-0 pointer-events-none z-0'
-                }`}
+                className={isActive ? 'block w-full relative animate-in fade-in duration-300' : 'hidden'}
               >
-                <GoogleAdSenseSlide />
+                <div
+                  className="w-full relative overflow-hidden aspect-[4/1]"
+                  style={{ width: '100%', aspectRatio: '4 / 1', objectFit: 'cover' }}
+                >
+                  <GoogleAdSenseSlide />
+                </div>
               </div>
             );
           }
@@ -217,15 +225,15 @@ export const BannerCarousel: React.FC<BannerCarouselProps> = ({
             <div
               key={`slide-${slide.id}-${idx}`}
               onClick={() => handleCustomBannerClick(slide.banner)}
-              className={`w-full h-full absolute inset-0 transition-opacity duration-500 bg-slate-900 ${
+              className={`${isActive ? 'block w-full relative animate-in fade-in duration-300' : 'hidden'} ${
                 slide.banner.link ? 'cursor-pointer' : ''
-              } ${isActive ? 'opacity-100 pointer-events-auto z-10' : 'opacity-0 pointer-events-none z-0'}`}
+              }`}
             >
               <img
                 src={slide.banner.imageUrl}
                 alt={slide.banner.title || `Khasi Jaintia Promo Banner ${idx + 1}`}
-                className="w-full h-full object-cover object-center rounded-none block"
-                style={{ borderRadius: '0px', objectFit: 'cover' }}
+                className="w-full h-auto rounded-none block"
+                style={{ width: '100%', height: 'auto', objectFit: 'contain', borderRadius: '0px', display: 'block' }}
               />
 
               {/* Optional Title Badge if set */}

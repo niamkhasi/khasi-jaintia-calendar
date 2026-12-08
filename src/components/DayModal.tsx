@@ -621,14 +621,9 @@ export const DayModal: React.FC<DayModalProps> = ({
                                   <span>Private (Phone Only)</span>
                                 </span>
                               )}
-                              {isOwner && (isAdmin || isWithin7Days) && !h.name.toLowerCase().includes('soul') && (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-300 shrink-0">
-                                  ⭐ Added by You
-                                </span>
-                              )}
                               {!h.name.toLowerCase().includes('soul') && h.badge && h.badge === '1Y' ? (
                                 <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shrink-0 flex items-center gap-1 bg-amber-200 text-amber-950 border-amber-400">
-                                  <span>🗓️ 1Y Temporary</span>
+                                  <span>🗓️ 1Y Temporary ({h.year || year} Only)</span>
                                 </span>
                               ) : !h.name.toLowerCase().includes('soul') && h.year && h.year > 0 ? (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-300 shrink-0">
@@ -636,7 +631,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 shrink-0">
-                                  ♾️ Every Year
+                                  ♾️ Permanent (Every Year)
                                 </span>
                               )}
                             </div>
@@ -645,9 +640,6 @@ export const DayModal: React.FC<DayModalProps> = ({
                           {!isPrivate && isAdmin && h.userEmail && !h.name.toLowerCase().includes('soul') && !ADMIN_EMAILS.some(a => a.toLowerCase() === h.userEmail?.toLowerCase()) && (
                             <div className="text-[10px] text-slate-500 font-medium">
                               (Admin view: Added by {h.userEmail})
-                              {h.expiryDate && h.badge === '1Y' && (
-                                <span className="ml-2 text-amber-900">(Valid until {h.expiryDate})</span>
-                              )}
                             </div>
                           )}
 

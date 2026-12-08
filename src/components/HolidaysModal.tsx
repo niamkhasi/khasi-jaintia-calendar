@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { X, Sparkles, ArrowRight, Edit3, Trash2, AlertCircle, Plus, Lock, Bell, BellOff } from 'lucide-react';
 import { getHolidaysForYear, ENG_MONTHS, KHASI_MONTHS, getCycleForDate } from '../data/khasiCalendarData';
 import { Holiday } from '../types/calendar';
-import { ADMIN_EMAILS } from '../hooks/useFirebaseHolidays';
 import { requestPrivateNotificationPermission } from '../services/privateNotificationService';
 
 interface HolidaysModalProps {
@@ -323,24 +322,6 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                             <span>Private (Phone Only)</span>
                           </span>
                         )}
-                        {isOwner && (isAdmin || isWithin7Days) && !item.name.toLowerCase().includes('soul') && (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-300">
-                            ⭐ Added by You
-                          </span>
-                        )}
-                        {!item.name.toLowerCase().includes('soul') && item.badge && item.badge === '1Y' ? (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full border bg-amber-100 text-amber-950 border-amber-300">
-                            🗓️ 1Y Temporary
-                          </span>
-                        ) : !item.name.toLowerCase().includes('soul') && item.year && item.year > 0 ? (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 font-bold border border-amber-300">
-                            🗓️ {item.year} Only
-                          </span>
-                        ) : (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-medium border border-emerald-200">
-                            ♾️ Every Year
-                          </span>
-                        )}
                       </div>
 
                       <h4 className="font-bold text-slate-900 text-sm mt-0.5 group-hover:text-amber-950">
@@ -352,24 +333,17 @@ export const HolidaysModal: React.FC<HolidaysModalProps> = ({
                         )}
                       </h4>
 
-                      {isAdmin && item.userEmail && !item.name.toLowerCase().includes('soul') && !ADMIN_EMAILS.some(a => a.toLowerCase() === item.userEmail?.toLowerCase()) && (
-                        <div className="text-[10px] text-slate-400 mt-0.5 font-medium">
-                          (Admin view: Added by {item.userEmail})
-                          {item.expiryDate && item.badge === '1Y' && (
-                            <span className="ml-1 text-amber-900">(until {item.expiryDate})</span>
-                          )}
-                        </div>
-                      )}
-
                       {(item.wishKhasi || item.wishEnglish) && (
                         <div className="mt-1 text-xs font-semibold text-amber-900 bg-amber-100/60 px-2 py-1 rounded-md inline-block">
                           ✨ “{item.wishKhasi || item.wishEnglish}”
                         </div>
                       )}
 
-                      <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                        {item.description}
-                      </p>
+                      {item.description && !item.description.startsWith('Temporary Holiday') && !item.description.startsWith('Permanent Holiday') && (
+                        <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
 
                       <div className="mt-2 text-[11px] text-slate-400">
                         Sngi Iew: <strong className="text-slate-700">{market.khasi}</strong> / {market.pnar}

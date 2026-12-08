@@ -204,9 +204,9 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
                             Status: {holiday.status}
                           </span>
 
-                          {holiday.expiryDate && isTemp && (
+                          {isTemp && holiday.date && (
                             <span className="text-[10px] text-slate-500">
-                              (Expires: {holiday.expiryDate})
+                              (Year {holiday.date.split('-')[0]} Only)
                             </span>
                           )}
                         </div>

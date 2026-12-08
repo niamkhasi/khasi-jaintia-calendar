@@ -145,21 +145,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
               )}
 
               {hasHoliday && (
-                <div className="flex items-center gap-0.5">
-                  {holidays[0].badge && (
-                    <span 
-                      className={`text-[8px] font-black px-1 py-0.2 rounded-sm shadow-2xs ${
-                        holidays[0].badge === '1Y' 
-                          ? 'bg-amber-400 text-slate-950 border border-amber-500' 
-                          : 'bg-emerald-600 text-white border border-emerald-700'
-                      }`}
-                      title={holidays[0].badge === '1Y' ? 'Temporary (1 Year)' : 'Permanent (Every Year)'}
-                    >
-                      {holidays[0].badge}
-                    </span>
-                  )}
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title={`Holiday: ${holidays[0].name}`} />
-                </div>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title={`Holiday: ${holidays[0].name}`} />
               )}
             </div>
 
@@ -204,28 +190,9 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
                 {holidays.slice(0, 2).map((hol) => (
                   <div
                     key={hol.id}
-                    className={`text-[8px] md:text-[9px] font-bold truncate px-1 rounded flex items-center justify-center gap-1 ${
-                      hol.isPrivateDeviceOnly
-                        ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                        : hol.badge === '1Y'
-                        ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                        : hol.badge === '∞'
-                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
-                        : 'bg-amber-100/90 text-amber-800'
-                    }`}
-                    title={
-                      hol.isPrivateDeviceOnly
-                        ? `Private Holiday (This Phone Only): ${hol.name}`
-                        : `Holiday: ${hol.name}${hol.badge ? ` (${hol.badge === '1Y' ? '1 Year Temporary' : 'Permanent Every Year'})` : ''}`
-                    }
+                    className="text-[8px] md:text-[9px] font-bold truncate px-1 rounded flex items-center justify-center bg-amber-100/90 text-amber-800"
+                    title={`Holiday: ${hol.name}`}
                   >
-                    {hol.badge && (
-                      <span className={`px-1 rounded font-black text-[7px] md:text-[8px] leading-tight shrink-0 ${
-                        hol.badge === '1Y' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-600 text-white'
-                      }`}>
-                        {hol.badge}
-                      </span>
-                    )}
                     <span className="truncate">{hol.name}</span>
                   </div>
                 ))}

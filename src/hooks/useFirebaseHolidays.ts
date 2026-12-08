@@ -597,12 +597,11 @@ export function useFirebaseHolidays() {
       slotDeducted = billingClient.decrementSlot(type);
     }
 
-    // Calculate expiryDate: for temp = date + 1 year, for perm = forever
+    // Temporary holidays have no validity cutoff: they show for the entire chosen year only
     let expiryDate = 'forever';
     if (type === 'temp') {
-      const [y, m, d] = date.split('-');
-      const expiryYear = parseInt(y, 10) + 1;
-      expiryDate = `${expiryYear}-${m}-${d}`;
+      const [y] = date.split('-');
+      expiryDate = `${y} Only`;
     }
 
     const docId = `hol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2, Calendar, ShieldCheck, LogIn, LogOut, Sparkles, CheckCircle2, Edit2, Copy, RotateCcw } from 'lucide-react';
 import { ENG_MONTHS, KHASI_MONTHS, BEHDEINKHLAM_TEMPLATES, LYMPUNG_2026_TEMPLATES, ALL_2026_TEMPLATES, HolidayTemplate } from '../data/khasiCalendarData';
-import { Holiday } from '../types/calendar';
+import { Holiday, HolidayCategory } from '../types/calendar';
 import { User } from 'firebase/auth';
 
 interface FirebaseHolidayManagerModalProps {
@@ -17,7 +17,7 @@ interface FirebaseHolidayManagerModalProps {
     day: number;
     month: number;
     year: number;
-    type: 'cultural' | 'state' | 'religious' | 'national';
+    type: HolidayCategory;
     description?: string;
     wishKhasi?: string;
     wishEnglish?: string;
@@ -28,7 +28,7 @@ interface FirebaseHolidayManagerModalProps {
     day: number;
     month: number;
     year: number;
-    type: 'cultural' | 'state' | 'religious' | 'national';
+    type: HolidayCategory;
     description?: string;
     wishKhasi?: string;
     wishEnglish?: string;
@@ -54,7 +54,7 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
   const [day, setDay] = useState<number>(14);
   const [year, setYear] = useState<number>(2026);
   const [durationMode, setDurationMode] = useState<'temporary' | 'permanent'>('temporary');
-  const [type, setType] = useState<'cultural' | 'state' | 'religious' | 'national'>('cultural');
+  const [type, setType] = useState<HolidayCategory>('cultural');
   const [description, setDescription] = useState('');
   const [wishKhasi, setWishKhasi] = useState('');
   const [wishEnglish, setWishEnglish] = useState('');
@@ -102,7 +102,7 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
     setDay(tmpl.defaultDay);
     setYear(targetYear);
     setDurationMode('temporary');
-    setType('cultural');
+    setType(tmpl.type || 'cultural');
     setDescription(tmpl.description);
     setWishKhasi(tmpl.wishKhasi);
     setWishEnglish(tmpl.wishEnglish);
@@ -560,6 +560,7 @@ export const FirebaseHolidayManagerModal: React.FC<FirebaseHolidayManagerModalPr
                   <option value="state">State & Memorial</option>
                   <option value="religious">Religious</option>
                   <option value="national">National</option>
+                  <option value="international">International</option>
                 </select>
               </div>
 

@@ -21,6 +21,11 @@
           "enum": ["temp", "perm"],
           "description": "Type of holiday: temp (1 year) or perm (every year)"
         },
+        "category": {
+          "type": "string",
+          "enum": ["cultural", "state", "religious", "national", "international"],
+          "description": "Category of the holiday in the Holidays List"
+        },
         "userEmail": {
           "type": "string",
           "maxLength": 128,
@@ -134,7 +139,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["cultural", "state", "religious", "national"],
+          "enum": ["cultural", "state", "religious", "national", "international"],
           "description": "Category of the holiday"
         },
         "description": {

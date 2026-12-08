@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { X, Calendar, Sparkles, CheckCircle2, ShieldCheck, Loader2, AlertTriangle, Clock } from 'lucide-react';
 import { ENG_MONTHS, KHASI_MONTHS } from '../data/khasiCalendarData';
+import { HolidayCategory } from '../types/calendar';
+
+const HOLIDAY_CATEGORY_OPTIONS: { id: HolidayCategory; label: string }[] = [
+  { id: 'cultural', label: 'Cultural & Festival' },
+  { id: 'state', label: 'State & Memorial' },
+  { id: 'religious', label: 'Religious' },
+  { id: 'national', label: 'National' },
+  { id: 'international', label: 'International' }
+];
 
 interface AddHolidayFormModalProps {
   onClose: () => void;
@@ -14,6 +23,7 @@ interface AddHolidayFormModalProps {
     title: string;
     date: string; // YYYY-MM-DD
     type: 'temp' | 'perm';
+    category: HolidayCategory;
     orderId?: string;
     wish?: string;
   }) => Promise<any>;
@@ -36,6 +46,7 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
   // Pre-select type based on available slots
   const initialType: 'temp' | 'perm' = permSlotsCount > 0 && tempSlotsCount === 0 ? 'perm' : 'temp';
   const [type, setType] = useState<'temp' | 'perm'>(initialType);
+  const [holidayCategory, setHolidayCategory] = useState<HolidayCategory>('cultural');
 
   const today = new Date();
   const defaultYear = today.getFullYear() < 2025 ? 2026 : today.getFullYear();
@@ -50,6 +61,7 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
   const [submittedTitle, setSubmittedTitle] = useState('');
   const [submittedDate, setSubmittedDate] = useState('');
   const [submittedType, setSubmittedType] = useState<'temp' | 'perm'>('temp');
+  const [submittedCategory, setSubmittedCategory] = useState<HolidayCategory>('cultural');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const availableSlotsForSelectedType = isAdmin ? 999 : (type === 'temp' ? tempSlotsCount : permSlotsCount);
@@ -70,12 +82,14 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
     const holidayTitle = title.trim();
     const holidayDate = selectedDate;
     const holidayType = type;
+    const selectedCat = holidayCategory;
 
     try {
       await onSaveHoliday({
         title: holidayTitle,
         date: holidayDate,
         type: holidayType,
+        category: selectedCat,
         orderId,
         wish: wish.trim() || undefined
       });
@@ -83,6 +97,7 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
       setSubmittedTitle(holidayTitle);
       setSubmittedDate(holidayDate);
       setSubmittedType(holidayType);
+      setSubmittedCategory(selectedCat);
       setIsSubmitted(true);
       setSaving(false);
     } catch (err: unknown) {
@@ -244,6 +259,12 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
                   {submittedType === 'temp' ? 'Temporary (1 Year)' : 'Permanent (Every Year)'}
                 </span>
               </div>
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                <span className="text-slate-500 font-semibold">Holiday Type:</span>
+                <span className="font-extrabold text-slate-900">
+                  {HOLIDAY_CATEGORY_OPTIONS.find(c => c.id === submittedCategory)?.label || submittedCategory}
+                </span>
+              </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-semibold">Status:</span>
                 <span className={`font-black px-2.5 py-0.5 rounded-md text-[11px] ${
@@ -288,7 +309,7 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
               {/* Slot Type Selection */}
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-slate-700 block">
-                  Choose Holiday Type:
+                  Choose Duration (1Y / Permanent):
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   
@@ -344,6 +365,32 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
                     </div>
                   </button>
 
+                </div>
+              </div>
+
+              {/* Holiday Category / Type Selection */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-extrabold text-slate-700 block">
+                  Choose Holiday Type * <span className="font-normal text-slate-500">(Automatically sorts into Holidays List)</span>
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {HOLIDAY_CATEGORY_OPTIONS.map((cat) => {
+                    const isSelected = holidayCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setHolidayCategory(cat.id)}
+                        className={`px-3 py-2 rounded-xl border-2 text-xs font-bold text-left transition cursor-pointer ${
+                          isSelected
+                            ? 'border-[#0e2a3a] bg-[#0e2a3a] text-white shadow-xs'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

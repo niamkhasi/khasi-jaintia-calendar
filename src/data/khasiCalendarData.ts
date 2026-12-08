@@ -160,8 +160,8 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 0,
     day: 1,
     isFixed: true,
-    type: "state",
-    description: "Celebration of the New Year across Meghalaya.",
+    type: "international",
+    description: "Celebration of the New Year across Meghalaya and the world.",
     wishKhasi: "Khublei Snem Thymmai ba suk ba kmen!",
     wishEnglish: "Wishing you and your family abundant peace, joy, and blessings throughout the New Year!"
   },
@@ -215,7 +215,7 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 4,
     day: 1,
     isFixed: true,
-    type: "state",
+    type: "international",
     description: "International Workers' Day observed across all offices and institutions.",
     wishKhasi: "Khublei Sngi ki Nongtrei!",
     wishEnglish: "Happy May Day! Saluting the dignity, labor, and dedication of all working people."
@@ -226,7 +226,7 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 5,
     day: 5,
     isFixed: true,
-    type: "national",
+    type: "international",
     description: "International celebration on June 5 promoting environmental protection, climate action, planting native trees, and guarding Meghalaya's sacred groves (Ki Law Kyntang) and living root bridges.",
     wishKhasi: "Khublei Sngi Mariang ka Pyrthei! Ri bad da ia ka mei-mariang ba kordor jong ka Ri Hynniewtrep.",
     wishEnglish: "Happy World Environment Day! Let us protect our sacred forests, living root bridges, and pristine mountain rivers for future generations."
@@ -259,7 +259,7 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 7,
     day: 9,
     isFixed: true,
-    type: "cultural",
+    type: "international",
     description: "International Day of the World's Indigenous Peoples on August 9, honoring indigenous pride, native languages, ancestral wisdom, customary rights, and the sacred cultural heritage of indigenous tribes.",
     wishKhasi: "Khublei Sngi ki Riewtra ka Pyrthei! Sah kynmaw bad pynneh ia ka dustur, ka riti, bad ka burom ka jaidbynriew.",
     wishEnglish: "Happy International Day of the World's Indigenous Peoples! Celebrating indigenous pride, ancestral wisdom, and cultural preservation across the globe."
@@ -276,12 +276,23 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     wishEnglish: "Happy Independence Day! Cherishing freedom, harmony, and national pride."
   },
   {
+    name: "Teachers' Day",
+    khasiName: "Sngi ki Nonghikai",
+    month: 8, // September
+    day: 5,
+    isFixed: true,
+    type: "international",
+    description: "Teachers' Day honoring the dedication, wisdom, and noble service of teachers and educators in shaping lives and communities.",
+    wishKhasi: "Khublei Sngi ki Nonghikai ba burom!",
+    wishEnglish: "Happy Teachers' Day! Expressing heartfelt gratitude to all teachers and mentors who guide and inspire us every day."
+  },
+  {
     name: "Unitarian Day",
     khasiName: "Sngi Unitarian",
     month: 8,
     day: 18,
     isFixed: true,
-    type: "state",
+    type: "religious",
     description: "Commemorates the founding of the Unitarian movement in the Khasi Hills by Babu Hajom Kissor Sing in 1887.",
     wishKhasi: "Khublei Sngi Unitarian!",
     wishEnglish: "Remembering Babu Hajom Kissor Sing and the pursuit of truth, love, and service to humanity."
@@ -307,6 +318,17 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     description: "Ka Sngi Kynmaw ia ki Ba la Iap (All Souls' Day) is observed across Meghalaya to remember, honor, and pray for departed souls and loved ones, visiting cemeteries and lighting candles.",
     wishKhasi: "Ka jingduwai bad jingkynmaw ieit ia baroh ki mynsiem kiba la dep leit noh ha kane ka Sngi All Souls!",
     wishEnglish: "May the cherished memories and peaceful prayers for our departed loved ones bring eternal comfort, hope, and solace on All Souls' Day."
+  },
+  {
+    name: "Children's Day",
+    khasiName: "Sngi ki Khynnah",
+    month: 10, // November
+    day: 14,
+    isFixed: true,
+    type: "international",
+    description: "Children's Day celebrating the joy, innocence, rights, and bright future of children everywhere.",
+    wishKhasi: "Khublei Sngi ki Khynnah ba kmen ba suk!",
+    wishEnglish: "Happy Children's Day! Wishing every child boundless joy, love, learning, and a bright future."
   },
   {
     name: "Seng Kut Snem",
@@ -358,8 +380,8 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 11,
     day: 26,
     isFixed: true,
-    type: "religious",
-    description: "Traditional Meghalaya state holiday following Christmas Day.",
+    type: "international",
+    description: "Traditional Meghalaya and international holiday following Christmas Day.",
     wishKhasi: "Khublei Boxing Day ba kmen!",
     wishEnglish: "Happy Boxing Day! Continuing the warmth, feasts, and fellowship of the Christmas season."
   },
@@ -380,8 +402,8 @@ export const FIXED_HOLIDAYS: Omit<Holiday, 'id'>[] = [
     month: 11,
     day: 31,
     isFixed: true,
-    type: "state",
-    description: "End of the year celebration across the state.",
+    type: "international",
+    description: "End of the year celebration across Meghalaya and around the world.",
     wishKhasi: "Khublei Miet Snem Thymmai!",
     wishEnglish: "A blessed and joyful farewell to the passing year, with bright hope for the dawn of the New Year!"
   }
@@ -408,6 +430,10 @@ function getEasterSunday(year: number): { month: number; day: number } {
   return { month, day };
 }
 
+export function getFixedOverrideId(name: string): string {
+  return `override-fixed-${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80)}`;
+}
+
 /**
  * Returns all holidays (fixed + dynamic + custom) for a given year,
  * filtering out any holidays that have been deleted or hidden.
@@ -427,13 +453,15 @@ export function getHolidaysForYear(
     });
   };
 
+  const hasCustomOverride = (overrideId: string) =>
+    customHolidays.some(ch => ch.id === overrideId);
+
   const list: Holiday[] = FIXED_HOLIDAYS
-    .filter(h => !isDeleted(`fixed-${h.name}`, h.name))
     .map((h, i) => ({
       ...h,
       id: `fixed-${i}-${year}`
     }))
-    .filter(h => !isDeleted(h.id, h.name));
+    .filter(h => !isDeleted(`fixed-${h.name}`, h.name) && !isDeleted(h.id, h.name) && !hasCustomOverride(getFixedOverrideId(h.name)));
 
   // Dynamic Easter-based holidays
   const easter = getEasterSunday(year);
@@ -441,9 +469,10 @@ export function getHolidaysForYear(
 
   // Good Friday (2 days before Easter)
   const goodFridayDate = new Date(easterDate.getTime() - 2 * 86400000);
-  if (!isDeleted(`dyn-good-friday-${year}`, "Good Friday")) {
+  const goodFridayId = `dyn-good-friday-${year}`;
+  if (!isDeleted(goodFridayId, "Good Friday") && !hasCustomOverride(`override-${goodFridayId}`)) {
     list.push({
-      id: `dyn-good-friday-${year}`,
+      id: goodFridayId,
       name: "Good Friday",
       khasiName: "Sngi Thohdieng",
       month: goodFridayDate.getUTCMonth(),
@@ -457,9 +486,10 @@ export function getHolidaysForYear(
   }
 
   // Easter Sunday
-  if (!isDeleted(`dyn-easter-sun-${year}`, "Easter Sunday")) {
+  const easterSunId = `dyn-easter-sun-${year}`;
+  if (!isDeleted(easterSunId, "Easter Sunday") && !hasCustomOverride(`override-${easterSunId}`)) {
     list.push({
-      id: `dyn-easter-sun-${year}`,
+      id: easterSunId,
       name: "Easter Sunday",
       khasiName: "Sngi Ieshu Mihpat",
       month: easter.month,
@@ -474,9 +504,10 @@ export function getHolidaysForYear(
 
   // Easter Monday (1 day after Easter)
   const easterMondayDate = new Date(easterDate.getTime() + 86400000);
-  if (!isDeleted(`dyn-easter-mon-${year}`, "Easter Monday")) {
+  const easterMonId = `dyn-easter-mon-${year}`;
+  if (!isDeleted(easterMonId, "Easter Monday") && !hasCustomOverride(`override-${easterMonId}`)) {
     list.push({
-      id: `dyn-easter-mon-${year}`,
+      id: easterMonId,
       name: "Easter Monday",
       khasiName: "Easter Monday",
       month: easterMondayDate.getUTCMonth(),
@@ -493,7 +524,7 @@ export function getHolidaysForYear(
   if (year === 2026) {
     ALL_2026_TEMPLATES.forEach((tmpl, idx) => {
       const tmplId = `temp-2026-${idx}`;
-      if (isDeleted(tmplId, tmpl.name)) return;
+      if (isDeleted(tmplId, tmpl.name) || hasCustomOverride(`override-${tmplId}`)) return;
 
       const isOverridden = customHolidays.some(
         ch => ch.name.toLowerCase() === tmpl.name.toLowerCase() && (ch.year === 2026 || ch.year === 0)
@@ -521,11 +552,16 @@ export function getHolidaysForYear(
     customHolidays.forEach(ch => {
       if (isDeleted(ch.id, ch.name)) return;
 
-      // Do not duplicate or override official permanent holidays (like All Souls' Day)
-      const isFixedDuplicate = list.some(
-        lh => lh.name.trim().toLowerCase() === ch.name.trim().toLowerCase() ||
-              (ch.name.toLowerCase().includes('soul') && lh.name.toLowerCase().includes('soul'))
-      );
+      // Do not duplicate or override official permanent holidays (like All Souls' Day, Teachers' Day, Children's Day)
+      const normalizedCh = ch.name.trim().toLowerCase().replace(/['’]/g, '');
+      const isFixedDuplicate = list.some(lh => {
+        const normalizedLh = lh.name.trim().toLowerCase().replace(/['’]/g, '');
+        if (normalizedLh === normalizedCh) return true;
+        if (normalizedCh.includes('soul') && normalizedLh.includes('soul')) return true;
+        if (normalizedCh.includes('teacher') && normalizedLh.includes('teacher') && ch.month === lh.month && ch.day === lh.day) return true;
+        if (normalizedCh.includes('children') && normalizedLh.includes('children') && ch.month === lh.month && ch.day === lh.day) return true;
+        return false;
+      });
       if (isFixedDuplicate) return;
 
       // Permanent holiday: year is 0 or undefined -> shows every year (2025 to 2100)
@@ -545,7 +581,7 @@ export interface HolidayTemplate {
   khasiName: string;
   defaultMonth: number;
   defaultDay: number;
-  type?: 'cultural' | 'state' | 'religious' | 'national';
+  type?: 'cultural' | 'state' | 'religious' | 'national' | 'international';
   description: string;
   wishKhasi: string;
   wishEnglish: string;

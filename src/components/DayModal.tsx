@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Calendar as CalendarIcon, MapPin, Plus, Trash2, ChevronLeft, ChevronRight, Share2, Check, Edit3, Clock, AlertCircle, Sparkles, Bell, BellOff, Lock } from 'lucide-react';
+import { X, Calendar as CalendarIcon, MapPin, Plus, Trash2, ChevronLeft, ChevronRight, Share2, Check, Edit3, AlertCircle, Sparkles, Bell, BellOff, Lock } from 'lucide-react';
 import { KHASI_MONTHS, ENG_MONTHS, getCycleForDate, getHolidaysForDate } from '../data/khasiCalendarData';
 import { SNGI_IEW_GUIDE_DATA } from '../data/marketGuideData';
 import { DayNote, Holiday } from '../types/calendar';
@@ -515,12 +515,15 @@ export const DayModal: React.FC<DayModalProps> = ({
                   (currentUserEmail && h.userEmail && h.userEmail.toLowerCase() === currentUserEmail.toLowerCase())
                 );
                 const createdTime = h.createdAt ? new Date(h.createdAt).getTime() : 0;
+                const isValidCreatedTime = createdTime > 0 && !isNaN(createdTime);
                 const elapsed = Date.now() - createdTime;
                 const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-                const remainingDays = createdTime > 0 ? Math.max(0, Math.ceil((sevenDaysMs - elapsed) / (24 * 60 * 60 * 1000))) : 7;
-                const isWithin7Days = createdTime === 0 || elapsed <= sevenDaysMs;
+                const remainingDays = isValidCreatedTime
+                  ? Math.max(0, Math.ceil((sevenDaysMs - elapsed) / (24 * 60 * 60 * 1000)))
+                  : 0;
+                const isWithin7Days = isValidCreatedTime && elapsed <= sevenDaysMs;
                 const canEdit = !isPrivate && !!onEditHolidayTitle && (isAdmin || (isOwner && isWithin7Days));
-                const canDelete = !isPrivate && !!onDeleteHoliday && (isAdmin || isOwner);
+                const canDelete = !isPrivate && !!onDeleteHoliday && isAdmin;
                 const isEditingThis = editingHolidayId === h.id;
 
                 return (
@@ -529,16 +532,21 @@ export const DayModal: React.FC<DayModalProps> = ({
                     className="rounded-2xl border-2 border-amber-300 bg-linear-to-br from-amber-50 via-amber-100/50 to-orange-50 p-4 text-slate-800 shadow-sm space-y-2.5"
                   >
                     {isEditingThis ? (
-                      /* Inline Name Editor */
+                      /* Inline Name & Wishing Box Editor */
                       <div className="p-3 bg-white rounded-xl border border-amber-300 space-y-2.5 shadow-xs">
                         <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                           <span className="flex items-center gap-1.5">
                             <Edit3 className="w-3.5 h-3.5 text-[#0e2a3a]" />
-                            <span>Edit Holiday Name</span>
+                            <span>Edit Holiday &amp; Wishing Box</span>
                           </span>
                           {isOwner && !isAdmin && (
                             <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
                               {remainingDays} days left to edit
+                            </span>
+                          )}
+                          {isAdmin && (
+                            <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                              👑 Admin Power
                             </span>
                           )}
                         </div>
@@ -549,24 +557,34 @@ export const DayModal: React.FC<DayModalProps> = ({
                           </div>
                         )}
 
-                        <input
-                          type="text"
-                          value={editingTitle}
-                          onChange={(e) => setEditingTitle(e.target.value)}
-                          maxLength={120}
-                          placeholder="Enter new holiday name..."
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-bold text-slate-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
-                          autoFocus
-                        />
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                            Holiday Name
+                          </label>
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            maxLength={120}
+                            placeholder="Enter holiday name..."
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-bold text-slate-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
+                            autoFocus
+                          />
+                        </div>
 
-                        <textarea
-                          rows={2}
-                          value={editingWish}
-                          onChange={(e) => setEditingWish(e.target.value)}
-                          maxLength={250}
-                          placeholder="Edit wishing greeting (Optional)..."
-                          className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 text-slate-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
-                        />
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                            Holiday Wishing Box
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={editingWish}
+                            onChange={(e) => setEditingWish(e.target.value)}
+                            maxLength={300}
+                            placeholder="Enter festive wishing message..."
+                            className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 text-slate-900 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
+                          />
+                        </div>
 
                         <div className="flex items-center justify-end gap-2 text-xs pt-1">
                           <button
@@ -603,7 +621,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                                   <span>Private (Phone Only)</span>
                                 </span>
                               )}
-                              {isOwner && !h.name.toLowerCase().includes('soul') && (
+                              {isOwner && (isAdmin || isWithin7Days) && !h.name.toLowerCase().includes('soul') && (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-300 shrink-0">
                                   ⭐ Added by You
                                 </span>
@@ -725,8 +743,8 @@ export const DayModal: React.FC<DayModalProps> = ({
                           </div>
                         )}
 
-                        {/* Owner & Admin Actions for Public Holidays: Edit Name (within 7 days) and Delete anytime */}
-                        {!isPrivate && (canEdit || canDelete || (isOwner && !isWithin7Days)) && (
+                        {/* Owner (within 7 days) & Admin Actions for Public Holidays */}
+                        {!isPrivate && (canEdit || canDelete) && (
                           <div className="pt-2 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
                               {canEdit && (
@@ -734,23 +752,16 @@ export const DayModal: React.FC<DayModalProps> = ({
                                   type="button"
                                   onClick={() => handleStartEdit(h)}
                                   className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold text-xs flex items-center gap-1 transition cursor-pointer"
-                                  title="Edit holiday name"
+                                  title="Edit holiday name and wishing box"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
-                                  <span>Edit Name</span>
+                                  <span>Edit Holiday &amp; Wish</span>
                                   {isOwner && !isAdmin && (
                                     <span className="text-[10px] font-semibold text-amber-800">
                                       ({remainingDays}d left)
                                     </span>
                                   )}
                                 </button>
-                              )}
-
-                              {isOwner && !isWithin7Days && !isAdmin && (
-                                <span className="text-[10px] text-slate-500 flex items-center gap-1 font-medium bg-white/80 px-2 py-1 rounded-lg border border-slate-200">
-                                  <Clock className="w-3 h-3 text-slate-400" />
-                                  <span>7-day edit window closed</span>
-                                </span>
                               )}
                             </div>
 

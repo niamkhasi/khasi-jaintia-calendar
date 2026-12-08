@@ -11,6 +11,8 @@ export interface MarketDay {
   activities: string;
 }
 
+export type HolidayCategory = 'state' | 'national' | 'cultural' | 'religious' | 'international';
+
 export interface Holiday {
   id: string;
   name: string;
@@ -19,7 +21,7 @@ export interface Holiday {
   month: number; // 0-indexed (0 = January)
   year?: number; // Specific Gregorian year, or 0 / undefined for recurring
   isFixed: boolean;
-  type: 'state' | 'national' | 'cultural' | 'religious' | 'user_paid';
+  type: HolidayCategory | 'user_paid';
   description: string;
   wishKhasi?: string;
   wishEnglish?: string;
@@ -41,6 +43,7 @@ export interface AllHolidayItem {
   title: string;
   date: string; // YYYY-MM-DD
   type: 'temp' | 'perm';
+  category?: HolidayCategory;
   userEmail: string;
   userName?: string;
   userPhoto?: string;

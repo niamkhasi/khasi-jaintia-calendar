@@ -9,7 +9,7 @@ interface AdminHolidayManagerModalProps {
   allHolidays: AllHolidayItem[];
   reports: HolidayReport[];
   onDeleteHoliday: (holidayId: string, holidayName?: string) => Promise<void>;
-  onEditHolidayTitle?: (holidayId: string, newTitle: string) => Promise<void>;
+  onEditHolidayTitle?: (holidayId: string, newTitle: string, newWish?: string) => Promise<void>;
 }
 
 export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> = ({
@@ -28,6 +28,7 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
   const [activeTab, setActiveTab] = useState<'holidays' | 'reports'>('holidays');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const [editingWish, setEditingWish] = useState('');
   const [savingEditId, setSavingEditId] = useState<string | null>(null);
 
   // Sort by newest createdAt descending
@@ -66,12 +67,12 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
     setSavingEditId(holidayId);
     setErrorMsg(null);
     try {
-      await onEditHolidayTitle(holidayId, editingTitle.trim());
-      setDeleteSuccessMsg(`Updated holiday title to "${editingTitle.trim()}".`);
+      await onEditHolidayTitle(holidayId, editingTitle.trim(), editingWish.trim());
+      setDeleteSuccessMsg(`Updated holiday "${editingTitle.trim()}".`);
       setEditingId(null);
       setTimeout(() => setDeleteSuccessMsg(null), 4000);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update holiday title.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to update holiday.');
     } finally {
       setSavingEditId(null);
     }
@@ -217,8 +218,16 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
                               value={editingTitle}
                               onChange={(e) => setEditingTitle(e.target.value)}
                               className="w-full px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-white"
-                              placeholder="New title..."
+                              placeholder="Holiday title..."
                               autoFocus
+                            />
+                            <textarea
+                              rows={2}
+                              value={editingWish}
+                              onChange={(e) => setEditingWish(e.target.value)}
+                              maxLength={300}
+                              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                              placeholder="Holiday wishing box..."
                             />
                             <div className="flex items-center gap-2">
                               <button
@@ -226,7 +235,7 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
                                 disabled={savingEditId === holiday.id || !editingTitle.trim()}
                                 className="px-3 py-1 rounded-lg bg-[#0e2a3a] text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50"
                               >
-                                {savingEditId === holiday.id ? 'Saving...' : 'Save Title'}
+                                {savingEditId === holiday.id ? 'Saving...' : 'Save Changes'}
                               </button>
                               <button
                                 onClick={() => setEditingId(null)}
@@ -261,6 +270,7 @@ export const AdminHolidayManagerModal: React.FC<AdminHolidayManagerModalProps> =
                             onClick={() => {
                               setEditingId(holiday.id);
                               setEditingTitle(holiday.title);
+                              setEditingWish(holiday.wishKhasi || holiday.wish || holiday.wishEnglish || '');
                             }}
                             className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1 cursor-pointer"
                             title="Edit holiday title"

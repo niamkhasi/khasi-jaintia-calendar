@@ -60,7 +60,7 @@ import { billingClient, PurchaseResult } from './services/billingClient';
 import { BannerCarousel } from './components/BannerCarousel';
 import { BannerSettingsModal } from './components/BannerSettingsModal';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
-import { BannerConfig, getBannerConfig, isBannerActiveToday, subscribeToBannerConfig } from './services/bannerService';
+import { BannerConfig, getBannerConfig, hasCachedBannerConfig, isBannerActiveToday, subscribeToBannerConfig } from './services/bannerService';
 import { AboutUsModal } from './components/AboutUsModal';
 import { TermsConditionsModal } from './components/TermsConditionsModal';
 import { ContactUsModal } from './components/ContactUsModal';
@@ -97,6 +97,7 @@ export default function App() {
 
   // Banner Carousel & Settings
   const [bannerConfig, setBannerConfig] = useState<BannerConfig>(() => getBannerConfig());
+  const [bannerReady, setBannerReady] = useState<boolean>(() => hasCachedBannerConfig());
   const [showBanner, setShowBanner] = useState<boolean>(() => isBannerActiveToday(getBannerConfig()));
   const [showBannerSettings, setShowBannerSettings] = useState<boolean>(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState<boolean>(false);
@@ -117,6 +118,7 @@ export default function App() {
       const newConfig = customEvent.detail || getBannerConfig();
       setBannerConfig(newConfig);
       setShowBanner(isBannerActiveToday(newConfig));
+      setBannerReady(true);
     };
     const handleHolidaysSynced = () => {
       setShowSyncedToast(true);
@@ -130,6 +132,7 @@ export default function App() {
     const unsubscribeBanner = subscribeToBannerConfig((liveConfig) => {
       setBannerConfig(liveConfig);
       setShowBanner(isBannerActiveToday(liveConfig));
+      setBannerReady(true);
     });
 
     window.addEventListener('billing_slots_updated', handleSlotsSync);
@@ -1093,7 +1096,7 @@ export default function App() {
           </div>
 
           {/* Banner Carousel (Full Screen Width Left-to-Right like Flipkart) */}
-          {showBanner && isBannerActiveToday(bannerConfig) && (
+          {bannerReady && showBanner && isBannerActiveToday(bannerConfig) && (
             <BannerCarousel
               config={bannerConfig}
               onAutoDisappear={() => setShowBanner(false)}

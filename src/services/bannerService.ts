@@ -52,6 +52,12 @@ export const DEFAULT_GOOGLE_ADS_CONFIG: GoogleAdConfig = {
   adTitle: 'Google Ads'
 };
 
+const REMOVED_SAMPLE_BANNER_URLS = new Set([
+  '/assets/aistudio/20261104_071930_864cdcde.jpg',
+  '/assets/aistudio/IMG-20261103-WA9014_25a4e9f8.jpg',
+  '/assets/aistudio/IMG-20261103-WA5997_d7059fe6.jpg',
+]);
+
 export const DEFAULT_BANNER_CONFIG: BannerConfig = {
   enabled: true,
   customBannerDurationSeconds: 10, // Default 10 seconds (configurable 5s to 60s)
@@ -61,24 +67,33 @@ export const DEFAULT_BANNER_CONFIG: BannerConfig = {
   banners: [
     {
       id: 'banner_1',
-      imageUrl: '/assets/aistudio/20261104_071930_864cdcde.jpg',
-      title: 'Khasi Jaintia Calendar 2026',
-      enabled: true,
-      durationSeconds: 10
+      imageUrl: '',
+      title: '',
+      link: '',
+      enabled: false,
+      durationSeconds: 10,
+      startDate: '',
+      endDate: ''
     },
     {
       id: 'banner_2',
-      imageUrl: '/assets/aistudio/IMG-20261103-WA9014_25a4e9f8.jpg',
-      title: '8 Sngi Iew • Traditional Markets',
-      enabled: true,
-      durationSeconds: 10
+      imageUrl: '',
+      title: '',
+      link: '',
+      enabled: false,
+      durationSeconds: 10,
+      startDate: '',
+      endDate: ''
     },
     {
       id: 'banner_3',
-      imageUrl: '/assets/aistudio/IMG-20261103-WA5997_d7059fe6.jpg',
-      title: 'Cultural Festivals & Holidays',
-      enabled: true,
-      durationSeconds: 10
+      imageUrl: '',
+      title: '',
+      link: '',
+      enabled: false,
+      durationSeconds: 10,
+      startDate: '',
+      endDate: ''
     }
   ],
   googleAds: DEFAULT_GOOGLE_ADS_CONFIG
@@ -93,7 +108,7 @@ export function sanitizeBannerConfig(raw: any): BannerConfig {
   }
 
   // Parse banners array and ensure each has valid properties, unique IDs, and duration (5s - 60s)
-  const hasRawBanners = Array.isArray(raw.banners) && raw.banners.some((b: any) => Boolean(b && b.imageUrl && b.imageUrl.trim()));
+  const hasRawBanners = Array.isArray(raw.banners) && raw.banners.length > 0;
   const seenIds = new Set<string>();
   const parsedBanners: BannerItem[] = hasRawBanners
     ? raw.banners.map((b: any, idx: number) => {
@@ -108,12 +123,15 @@ export function sanitizeBannerConfig(raw: any): BannerConfig {
         }
         seenIds.add(bannerId);
 
+        const rawImageUrl = typeof b.imageUrl === 'string' ? b.imageUrl : '';
+        const isRemovedSample = REMOVED_SAMPLE_BANNER_URLS.has(rawImageUrl.trim());
+
         return {
           id: bannerId,
-          imageUrl: typeof b.imageUrl === 'string' ? b.imageUrl : '',
-          title: typeof b.title === 'string' ? b.title : '',
+          imageUrl: isRemovedSample ? '' : rawImageUrl,
+          title: isRemovedSample ? '' : (typeof b.title === 'string' ? b.title : ''),
           link: typeof b.link === 'string' ? b.link : '',
-          enabled: typeof b.enabled === 'boolean' ? b.enabled : true,
+          enabled: isRemovedSample ? false : (typeof b.enabled === 'boolean' ? b.enabled : true),
           durationSeconds: !isNaN(itemDuration) && itemDuration >= 5 && itemDuration <= 60 
             ? Math.round(itemDuration) 
             : undefined,
@@ -155,6 +173,17 @@ export function sanitizeBannerConfig(raw: any): BannerConfig {
 }
 
 /**
+ * Checks if a live banner config has already been cached in localStorage
+ */
+export function hasCachedBannerConfig(): boolean {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Gets cached banner configuration from localStorage
  */
 export function getBannerConfig(): BannerConfig {
@@ -187,11 +216,18 @@ export function saveBannerConfig(config: BannerConfig): void {
 export function subscribeToBannerConfig(
   onUpdate: (config: BannerConfig) => void
 ): () => void {
-  // First, provide cached local data immediately for instantaneous startup
+  const hasCached = hasCachedBannerConfig();
   const cached = getBannerConfig();
-  onUpdate(cached);
+
+  // Provide cached config immediately for returning users; on first visit wait for live Firestore config
+  if (hasCached) {
+    onUpdate(cached);
+  }
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (!hasCached) {
+      onUpdate(cached);
+    }
     return () => {};
   }
 
@@ -224,6 +260,9 @@ export function subscribeToBannerConfig(
     return unsubscribe;
   } catch (err) {
     console.warn('Failed to attach banner snapshot listener:', err);
+    if (!hasCached) {
+      onUpdate(cached);
+    }
     return () => {};
   }
 }

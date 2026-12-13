@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "dev.workers.niamkhasi.khasi_jaintia_calendar.twa",
-        "sha256_cert_fingerprints": ["93:43:43:73:68:96:2A:41:0F:68:6F:81:C4:E2:99:D9:A0:ED:0D:5C:A7:E6:19:68:52:0A:64:FD:F5:F3:F0:91"]
+        "package_name": "com.khasijaintiacalendar.muni",
+        "sha256_cert_fingerprints": ["A3:D8:B9:35:2B:D1:80:3D:E1:C1:45:09:D1:E7:39:CF:D1:9F:28:23:9A:BF:01:E9:4D:CC:84:EA:5C:2A:5F:FA"]
       }
     }]

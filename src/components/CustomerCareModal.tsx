@@ -14,7 +14,8 @@ import {
   Calendar as CalendarIcon,
   Clock,
   User,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { AllHolidayItem, Holiday } from '../types/calendar';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, ADMIN_EMAILS } from '../hooks/useFirebaseHolidays';
@@ -24,6 +25,11 @@ import {
   HolidayNotification, 
   NOTIFICATIONS_UPDATED_EVENT 
 } from '../services/holidayApprovalService';
+import {
+  SHOW_FIREWORKS,
+  DEFAULT_FIREWORKS_DURATION_SEC,
+  clampFireworksDuration,
+} from '../services/fireworksService';
 
 interface CustomerCareModalProps {
   onClose: () => void;
@@ -33,8 +39,11 @@ interface CustomerCareModalProps {
   allHolidays: AllHolidayItem[];
   onSubmitReport: (data: { holidayId: string; holidayTitle: string; reason: string }) => Promise<void>;
   onOpenBannerSettings?: () => void;
+  onOpenFireworksSettings?: () => void;
   onApproveHoliday?: (holidayId: string) => Promise<void>;
   onDenyHoliday?: (holidayId: string, reason?: string) => Promise<void>;
+  fireworksEnabled?: boolean;
+  fireworksDuration?: number;
   asPage?: boolean;
 }
 
@@ -46,11 +55,14 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
   allHolidays,
   onSubmitReport,
   onOpenBannerSettings,
+  onOpenFireworksSettings,
   onApproveHoliday,
   onDenyHoliday,
+  fireworksEnabled = SHOW_FIREWORKS,
+  fireworksDuration = DEFAULT_FIREWORKS_DURATION_SEC,
   asPage = false,
 }) => {
-  // Only muniphawa@gmail.com and niamkhasi@gmail.com can see Banner Settings button
+  // Only muniphawa@gmail.com and niamkhasi@gmail.com can see Banner Settings & Fireworks buttons
   const isAuthorizedBannerAdmin = Boolean(
     isAdmin || (
       userEmail &&
@@ -643,6 +655,48 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
                 </div>
                 <p className="text-xs text-amber-900/80 mt-1 leading-relaxed">
                   Upload up to 3 Flipkart-style banners, set show duration (5–60s), schedule dates, and toggle ON/OFF.
+                </p>
+              </div>
+            </button>
+          )}
+
+          {/* Festival Fireworks Button - Strictly visible ONLY to muniphawa@gmail.com and niamkhasi@gmail.com */}
+          {isAuthorizedBannerAdmin && onOpenFireworksSettings && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenFireworksSettings();
+              }}
+              className="w-full group flex items-start gap-3.5 p-4 rounded-2xl bg-purple-50/80 hover:bg-purple-100/90 border border-purple-200 transition shadow-xs text-slate-900 text-left cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition font-black">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold text-purple-950 flex items-center gap-1.5">
+                    <span>Festival Fireworks</span>
+                  </h4>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                        SHOW_FIREWORKS && fireworksEnabled
+                          ? 'bg-emerald-200 text-emerald-950'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {SHOW_FIREWORKS && fireworksEnabled
+                        ? `ON • ${clampFireworksDuration(fireworksDuration)}s`
+                        : 'OFF'}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-200 text-purple-900">
+                      Admin Only
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-purple-900/80 mt-1 leading-relaxed">
+                  Click to turn Festival Fireworks ON/OFF and set stay timer (12s–60s).
                 </p>
               </div>
             </button>

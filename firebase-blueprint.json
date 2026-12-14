@@ -232,6 +232,10 @@
           "type": "integer",
           "description": "Duration for custom banners in seconds (5-60)"
         },
+        "showDurationSeconds": {
+          "type": "integer",
+          "description": "Duration for banners or festival fireworks in seconds (5-60 / 12-60)"
+        },
         "startDate": {
           "type": "string"
         },

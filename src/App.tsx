@@ -65,6 +65,17 @@ import { AboutUsModal } from './components/AboutUsModal';
 import { TermsConditionsModal } from './components/TermsConditionsModal';
 import { ContactUsModal } from './components/ContactUsModal';
 import { ArticlesModal } from './components/ArticlesModal';
+import { FestivalFireworks } from './components/FestivalFireworks';
+import { FireworksSettingsModal } from './components/FireworksSettingsModal';
+import {
+  SHOW_FIREWORKS,
+  FireworksSettings,
+  getFireworksSettings,
+  hasCachedFireworksSetting,
+  subscribeToFireworksSettings,
+  saveFireworksSettingsToFirestore,
+  FIREWORKS_UPDATED_EVENT,
+} from './services/fireworksService';
 import {
   WebsitePageLayout,
   WebsitePageRoute,
@@ -135,6 +146,10 @@ export default function App() {
   const [showArticles, setShowArticles] = useState<boolean>(false);
   const [showSyncedToast, setShowSyncedToast] = useState<boolean>(false);
   const [reviewNoticeToast, setReviewNoticeToast] = useState<string | null>(null);
+  const [fireworksSettings, setFireworksSettings] = useState<FireworksSettings>(() => getFireworksSettings());
+  const [fireworksReady, setFireworksReady] = useState<boolean>(() => !SHOW_FIREWORKS || hasCachedFireworksSetting());
+  const [fireworksPreviewNonce, setFireworksPreviewNonce] = useState<number>(0);
+  const [showFireworksSettings, setShowFireworksSettings] = useState<boolean>(false);
 
   useEffect(() => {
     let syncTimer: any;
@@ -163,10 +178,29 @@ export default function App() {
       setBannerReady(true);
     });
 
+    // Real-time Firestore sync for festival fireworks master switch & stay time (12-60s)
+    const unsubscribeFireworks = subscribeToFireworksSettings((settings) => {
+      setFireworksSettings(settings);
+      setFireworksReady(true);
+    });
+
+    const handleFireworksUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<FireworksSettings>;
+      const next = customEvent.detail
+        ? {
+            enabled: Boolean(customEvent.detail.enabled) && SHOW_FIREWORKS,
+            durationSeconds: customEvent.detail.durationSeconds,
+          }
+        : getFireworksSettings();
+      setFireworksSettings(next);
+      setFireworksReady(true);
+    };
+
     window.addEventListener('billing_slots_updated', handleSlotsSync);
     window.addEventListener('storage', handleSlotsSync);
     window.addEventListener('kj_banner_updated', handleBannerUpdate);
     window.addEventListener('kj_holidays_synced', handleHolidaysSynced);
+    window.addEventListener(FIREWORKS_UPDATED_EVENT, handleFireworksUpdate);
 
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleDisplayModeChange = () => setIsApp(detectIsApp());
@@ -182,10 +216,12 @@ export default function App() {
     return () => {
       if (syncTimer) clearTimeout(syncTimer);
       unsubscribeBanner();
+      unsubscribeFireworks();
       window.removeEventListener('billing_slots_updated', handleSlotsSync);
       window.removeEventListener('storage', handleSlotsSync);
       window.removeEventListener('kj_banner_updated', handleBannerUpdate);
       window.removeEventListener('kj_holidays_synced', handleHolidaysSynced);
+      window.removeEventListener(FIREWORKS_UPDATED_EVENT, handleFireworksUpdate);
       if (typeof mediaQuery.removeEventListener === 'function') {
         mediaQuery.removeEventListener('change', handleDisplayModeChange);
       }
@@ -723,6 +759,14 @@ export default function App() {
       
       {/* Splash Screen */}
       {showSplash && <Splash onDismiss={() => setShowSplash(false)} />}
+
+      {/* Festival Fireworks Canvas Overlay (Non-blocking, controlled by SHOW_FIREWORKS & Admin toggle/time) */}
+      <FestivalFireworks
+        enabled={fireworksSettings.enabled}
+        durationSeconds={fireworksSettings.durationSeconds}
+        ready={fireworksReady}
+        previewNonce={fireworksPreviewNonce}
+      />
 
       {/* Main App Container */}
       <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col bg-white shadow-xl min-h-screen print:min-h-0 print:shadow-none print:w-full print:max-w-full print:m-0 print:p-0">
@@ -1344,8 +1388,11 @@ export default function App() {
                   allHolidays={allPaidHolidays}
                   onSubmitReport={submitHolidayReport}
                   onOpenBannerSettings={() => setShowBannerSettings(true)}
+                  onOpenFireworksSettings={() => setShowFireworksSettings(true)}
                   onApproveHoliday={approveHoliday}
                   onDenyHoliday={denyHoliday}
+                  fireworksEnabled={fireworksSettings.enabled}
+                  fireworksDuration={fireworksSettings.durationSeconds}
                 />
               )}
 
@@ -2046,8 +2093,11 @@ export default function App() {
           allHolidays={allPaidHolidays}
           onSubmitReport={submitHolidayReport}
           onOpenBannerSettings={() => setShowBannerSettings(true)}
+          onOpenFireworksSettings={() => setShowFireworksSettings(true)}
           onApproveHoliday={approveHoliday}
           onDenyHoliday={denyHoliday}
+          fireworksEnabled={fireworksSettings.enabled}
+          fireworksDuration={fireworksSettings.durationSeconds}
         />
       )}
 
@@ -2108,6 +2158,20 @@ export default function App() {
             const cfg = getBannerConfig();
             setBannerConfig(cfg);
             setShowBanner(isBannerActiveToday(cfg));
+          }}
+        />
+      )}
+
+      {/* Festival Fireworks Settings Modal - Only accessible to authorized admins */}
+      {showFireworksSettings && isAdmin && (
+        <FireworksSettingsModal
+          onClose={() => setShowFireworksSettings(false)}
+          initialSettings={fireworksSettings}
+          onSave={async (next) => {
+            await saveFireworksSettingsToFirestore(next);
+            if (next.enabled) {
+              setFireworksPreviewNonce((n) => n + 1);
+            }
           }}
         />
       )}

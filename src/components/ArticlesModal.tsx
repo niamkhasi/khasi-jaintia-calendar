@@ -17,6 +17,7 @@ import { ARTICLES_DATA, ArticleItem } from '../data/articlesData';
 interface ArticlesModalProps {
   onClose: () => void;
   onOpenContactUs?: () => void;
+  asPage?: boolean;
 }
 
 function parseInlineFormatting(text: string): React.ReactNode {
@@ -153,7 +154,7 @@ const ArticleContentRenderer: React.FC<{ content: string }> = ({ content }) => {
   );
 };
 
-export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenContactUs }) => {
+export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenContactUs, asPage = false }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
   const [copiedToast, setCopiedToast] = useState<boolean>(false);
@@ -184,24 +185,20 @@ export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenCon
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="articles-modal-title"
-    >
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col">
+  const cardContent = (
+    <div className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col'}>
         
         {/* Header */}
         <div className="bg-[#0e2a3a] text-white p-4 sm:p-5 shrink-0 relative border-b border-white/10">
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer absolute top-3.5 right-3.5"
-            aria-label="Close Articles"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!asPage && (
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer absolute top-3.5 right-3.5"
+              aria-label="Close Articles"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
 
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-linear-to-br from-[#f1c40f] to-amber-500 text-slate-950 font-black shadow-md flex items-center justify-center shrink-0">
@@ -226,7 +223,7 @@ export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenCon
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70 flex-1">
+        <div className={asPage ? 'p-4 sm:p-6 space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70' : 'p-4 sm:p-6 overflow-y-auto space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70 flex-1'}>
           
           {/* Apology & Humble Feedback Disclaimer Card (As Requested by User) */}
           <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 border-2 border-amber-300/80 shadow-xs flex items-start gap-3">
@@ -241,17 +238,31 @@ export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenCon
                 &ldquo;We always try our best. If we make any mistakes, please forgive us and let us know so we can correct them.&rdquo;
               </p>
               {onOpenContactUs && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenContactUs();
-                  }}
-                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-950 hover:text-amber-800 underline cursor-pointer"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Send a correction or suggestion &rarr;</span>
-                </button>
+                asPage ? (
+                  <a
+                    href="/contact"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenContactUs();
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-950 hover:text-amber-800 underline cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Send a correction or suggestion &rarr;</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenContactUs();
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-950 hover:text-amber-800 underline cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Send a correction or suggestion &rarr;</span>
+                  </button>
+                )
               )}
             </div>
           </div>
@@ -352,17 +363,31 @@ export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenCon
                 </button>
 
                 {onOpenContactUs && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenContactUs();
-                    }}
-                    className="px-4 py-2 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5 text-[#f1c40f]" />
-                    <span>Send Correction / Feedback</span>
-                  </button>
+                  asPage ? (
+                    <a
+                      href="/contact"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenContactUs();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#f1c40f]" />
+                      <span>Send Correction / Feedback</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenContactUs();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#f1c40f]" />
+                      <span>Send Correction / Feedback</span>
+                    </button>
+                  )
                 )}
               </div>
             </div>
@@ -453,19 +478,33 @@ export const ArticlesModal: React.FC<ArticlesModalProps> = ({ onClose, onOpenCon
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-slate-500 font-medium">
-            15 Cultural Articles &bull; Khasi Jaintia Calendar
-          </span>
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs transition cursor-pointer shadow-md"
-          >
-            Close
-          </button>
-        </div>
+        {!asPage && (
+          <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+            <span className="text-[11px] text-slate-500 font-medium">
+              15 Cultural Articles &bull; Khasi Jaintia Calendar
+            </span>
+            <button
+              onClick={onClose}
+              className="px-5 py-2 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs transition cursor-pointer shadow-md"
+            >
+              Close
+            </button>
+          </div>
+        )}
 
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="articles-modal-title"
+    >
+      {cardContent}
     </div>
   );
 };

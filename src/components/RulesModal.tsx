@@ -4,6 +4,7 @@ import { X, Scale, Globe } from 'lucide-react';
 interface RulesModalProps {
   onClose: () => void;
   onOpenHelp?: () => void;
+  asPage?: boolean;
 }
 
 interface RuleItem {
@@ -74,27 +75,23 @@ const RULES_LIST: RuleItem[] = [
   }
 ];
 
-export const RulesModal: React.FC<RulesModalProps> = ({ onClose, onOpenHelp }) => {
+export const RulesModal: React.FC<RulesModalProps> = ({ onClose, onOpenHelp, asPage = false }) => {
   const [langFilter, setLangFilter] = useState<'both' | 'en' | 'kh'>('both');
 
-  return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rules-modal-title"
-    >
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col">
+  const cardContent = (
+    <div className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col'}>
         
         {/* Header */}
         <div className="bg-[#0e2a3a] text-white p-5 sm:p-6 shrink-0 relative border-b border-white/10">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!asPage && (
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
 
           <div className="text-center px-4">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#f1c40f] text-slate-950 font-black shadow-md mb-2">
@@ -157,7 +154,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose, onOpenHelp }) =
         </div>
 
         {/* Scrollable Rules List */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-3 sm:space-y-3.5 text-xs sm:text-sm bg-slate-50/70">
+        <div className={asPage ? 'p-4 sm:p-6 space-y-3 sm:space-y-3.5 text-xs sm:text-sm bg-slate-50/70' : 'p-4 sm:p-6 overflow-y-auto space-y-3 sm:space-y-3.5 text-xs sm:text-sm bg-slate-50/70'}>
           {RULES_LIST.map((rule) => {
             const isImportant = rule.isImportant;
             return (
@@ -225,30 +222,59 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose, onOpenHelp }) =
         </div>
 
         {/* Footer with Close Button */}
-        <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
-          {onOpenHelp ? (
-            <button
-              onClick={() => {
-                onClose();
-                onOpenHelp();
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-blue-700 hover:text-blue-900 hover:bg-blue-50 transition cursor-pointer flex items-center gap-1.5"
-            >
-              <span>💬 Open Help / WhatsApp</span>
-            </button>
-          ) : (
-            <div />
-          )}
+        {(onOpenHelp || !asPage) && (
+          <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+            {onOpenHelp ? (
+              asPage ? (
+                <a
+                  href="/help"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenHelp();
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-blue-700 hover:text-blue-900 hover:bg-blue-50 transition cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>💬 Open Help / WhatsApp</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onOpenHelp();
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-blue-700 hover:text-blue-900 hover:bg-blue-50 transition cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>💬 Open Help / WhatsApp</span>
+                </button>
+              )
+            ) : (
+              <div />
+            )}
 
-          <button
-            onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer shadow-md"
-          >
-            Close
-          </button>
-        </div>
+            {!asPage && (
+              <button
+                onClick={onClose}
+                className="px-6 py-2.5 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer shadow-md"
+              >
+                Close
+              </button>
+            )}
+          </div>
+        )}
 
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rules-modal-title"
+    >
+      {cardContent}
     </div>
   );
 };

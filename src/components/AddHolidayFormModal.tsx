@@ -29,6 +29,8 @@ interface AddHolidayFormModalProps {
   }) => Promise<any>;
   onNeedMoreSlots: () => void;
   onOpenRules?: () => void;
+  asPage?: boolean;
+  onSignInRequest?: () => Promise<void> | void;
 }
 
 export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
@@ -41,7 +43,9 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
   initialDate,
   onSaveHoliday,
   onNeedMoreSlots,
-  onOpenRules
+  onOpenRules,
+  asPage = false,
+  onSignInRequest,
 }) => {
   // Pre-select type based on available slots
   const initialType: 'temp' | 'perm' = permSlotsCount > 0 && tempSlotsCount === 0 ? 'perm' : 'temp';
@@ -70,6 +74,11 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
     e.preventDefault();
     if (saving || isSubmitted) return;
     if (!title.trim() || !selectedDate) return;
+
+    if (!userEmail && onSignInRequest) {
+      await onSignInRequest();
+      return;
+    }
 
     if (!isAdmin && availableSlotsForSelectedType <= 0) {
       setErrorMsg(`No ${type === 'temp' ? 'Temporary' : 'Permanent'} slots available. Please purchase a slot.`);
@@ -106,14 +115,13 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-hidden">
-      <div 
-        className="w-full h-full sm:h-auto sm:max-h-[92vh] max-w-xl bg-white sm:rounded-3xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 flex flex-col animate-in zoom-in-95 duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-holiday-title"
-      >
+  const cardContent = (
+    <div 
+      className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full h-full sm:h-auto sm:max-h-[92vh] max-w-xl bg-white sm:rounded-3xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 flex flex-col animate-in zoom-in-95 duration-200'}
+      role={asPage ? undefined : 'dialog'}
+      aria-modal={asPage ? undefined : true}
+      aria-labelledby="add-holiday-title"
+    >
         {/* Header - Fixed on top, always visible with small X button */}
         <div className="bg-[#0e2a3a] text-white p-4 sm:p-5 shrink-0 border-b border-white/10 relative z-20">
           <div className="flex items-center justify-between gap-3">
@@ -132,15 +140,17 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
             </div>
 
             {/* Small X button on top right to cancel or exit */}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
-              aria-label="Close / Exit"
-              title="Close / Exit"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {!asPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
+                aria-label="Close / Exit"
+                title="Close / Exit"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -288,9 +298,9 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
           </div>
         ) : (
           /* Form - Flex column with scrollable body and fixed bottom action bar */
-          <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <form onSubmit={handleSubmit} className={asPage ? 'flex flex-col' : 'flex-1 flex flex-col min-h-0 overflow-hidden'}>
             
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+            <div className={asPage ? 'p-4 sm:p-6 space-y-4' : 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-4'}>
               {errorMsg && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
                   {errorMsg}
@@ -476,9 +486,24 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
               </div>
 
               {/* Creator email display */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2 flex-wrap">
                 <span>Publishing as:</span>
-                <span className="font-bold text-slate-800">{userEmail}</span>
+                {userEmail ? (
+                  <span className="font-bold text-slate-800">{userEmail}</span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-500">Not signed in yet</span>
+                    {onSignInRequest && (
+                      <button
+                        type="button"
+                        onClick={() => onSignInRequest()}
+                        className="px-2.5 py-1 rounded-lg bg-[#0e2a3a] hover:bg-slate-800 text-white font-bold text-[11px] transition cursor-pointer"
+                      >
+                        Sign in with Google
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Review Process Notice */}
@@ -527,17 +552,19 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
 
             {/* Buttons - Fixed at bottom, identical styling and function */}
             <div className="p-3.5 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0 z-20">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
-              >
-                Cancel
-              </button>
+              {!asPage && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={saving}
+                  className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
-                disabled={saving || !title.trim() || (!isAdmin && availableSlotsForSelectedType <= 0)}
+                disabled={saving || !title.trim() || (!isAdmin && !!userEmail && availableSlotsForSelectedType <= 0)}
                 className="px-6 py-2.5 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs shadow-md transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
               >
                 {saving ? (
@@ -549,7 +576,7 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
                   <>
                     <Sparkles className="w-3.5 h-3.5 text-[#f1c40f]" />
                     <span>
-                      {isAdmin ? 'Publish to Calendar' : 'Add Holiday'}
+                      {!userEmail && asPage ? 'Sign in & Publish Holiday' : isAdmin ? 'Publish to Calendar' : 'Add Holiday'}
                     </span>
                   </>
                 )}
@@ -558,7 +585,15 @@ export const AddHolidayFormModal: React.FC<AddHolidayFormModalProps> = ({
 
           </form>
         )}
+
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-hidden">
+      {cardContent}
     </div>
   );
 };

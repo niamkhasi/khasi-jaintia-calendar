@@ -5,12 +5,14 @@ interface ContactUsModalProps {
   onClose: () => void;
   defaultEmail?: string;
   defaultName?: string;
+  asPage?: boolean;
 }
 
 export const ContactUsModal: React.FC<ContactUsModalProps> = ({
   onClose,
   defaultEmail = '',
   defaultName = '',
+  asPage = false,
 }) => {
   const [name, setName] = useState<string>(defaultName);
   const [email, setEmail] = useState<string>(defaultEmail);
@@ -47,24 +49,20 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
     }, 400);
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="contact-us-title"
-    >
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col">
+  const cardContent = (
+    <div className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col'}>
         
         {/* Header matching app theme */}
         <div className="bg-[#0e2a3a] text-white p-5 sm:p-6 shrink-0 relative border-b border-white/10">
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer absolute top-4 right-4"
-            aria-label="Close Contact Us"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!asPage && (
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer absolute top-4 right-4"
+              aria-label="Close Contact Us"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
 
           <div className="text-center px-4">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#f1c40f] text-slate-950 font-black shadow-md mb-2">
@@ -84,7 +82,7 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-5 sm:p-7 overflow-y-auto space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70">
+        <div className={asPage ? 'p-5 sm:p-7 space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70' : 'p-5 sm:p-7 overflow-y-auto space-y-4 text-slate-800 text-sm leading-relaxed bg-slate-50/70'}>
           
           {/* Welcome Message */}
           <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-1.5">
@@ -231,16 +229,30 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-end shrink-0">
-          <button
-            onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer shadow-md"
-          >
-            Close
-          </button>
-        </div>
+        {!asPage && (
+          <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-end shrink-0">
+            <button
+              onClick={onClose}
+              className="px-6 py-2.5 rounded-xl bg-[#0e2a3a] hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer shadow-md"
+            >
+              Close
+            </button>
+          </div>
+        )}
 
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="contact-us-title"
+    >
+      {cardContent}
     </div>
   );
 };

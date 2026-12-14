@@ -35,6 +35,7 @@ interface CustomerCareModalProps {
   onOpenBannerSettings?: () => void;
   onApproveHoliday?: (holidayId: string) => Promise<void>;
   onDenyHoliday?: (holidayId: string, reason?: string) => Promise<void>;
+  asPage?: boolean;
 }
 
 export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
@@ -46,7 +47,8 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
   onSubmitReport,
   onOpenBannerSettings,
   onApproveHoliday,
-  onDenyHoliday
+  onDenyHoliday,
+  asPage = false,
 }) => {
   // Only muniphawa@gmail.com and niamkhasi@gmail.com can see Banner Settings button
   const isAuthorizedBannerAdmin = Boolean(
@@ -195,14 +197,13 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs p-0 sm:p-4">
-      <div 
-        className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom duration-300 max-h-[92vh] flex flex-col"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="customercare-title"
-      >
+  const cardContent = (
+    <div 
+      className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-200 animate-in slide-in-from-bottom duration-300 max-h-[92vh] flex flex-col'}
+      role={asPage ? undefined : 'dialog'}
+      aria-modal={asPage ? undefined : true}
+      aria-labelledby="customercare-title"
+    >
         {/* Header */}
         <div className="bg-[#0e2a3a] text-white p-4 sm:p-5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -218,13 +219,15 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!asPage && (
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Support Contact Badges */}
@@ -240,7 +243,7 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
         </div>
 
         {/* Body / Options */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        <div className={asPage ? 'p-4 sm:p-6 space-y-4' : 'p-4 sm:p-6 overflow-y-auto space-y-4'}>
 
           {/* ADMIN NOTIFICATION BOX (Only visible to Admin) */}
           {isAdmin && (
@@ -725,15 +728,24 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
+        {!asPage && (
+          <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+            <button
+              onClick={onClose}
+              className="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        )}
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xs p-0 sm:p-4">
+      {cardContent}
     </div>
   );
 };

@@ -22,11 +22,13 @@ import {
 interface MarketGuideModalProps {
   onClose: () => void;
   onSelectMarketForFilter?: (marketIndex: number) => void;
+  asPage?: boolean;
 }
 
 export const MarketGuideModal: React.FC<MarketGuideModalProps> = ({
   onClose,
   onSelectMarketForFilter,
+  asPage = false,
 }) => {
   // 1. Calculate today's Sngi Ïew from current calendar date
   const today = useMemo(() => new Date(), []);
@@ -77,22 +79,23 @@ export const MarketGuideModal: React.FC<MarketGuideModalProps> = ({
     return activeChip === regionKey;
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-3 md:p-5 overflow-y-auto">
-      <div className="relative w-full h-full sm:h-auto sm:max-h-[94vh] sm:max-w-3xl sm:rounded-2xl bg-white shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+  const innerContent = (
+    <div className={asPage ? 'w-full rounded-2xl bg-white shadow-sm flex flex-col overflow-hidden border border-slate-200' : 'relative w-full h-full sm:h-auto sm:max-h-[94vh] sm:max-w-3xl sm:rounded-2xl bg-white shadow-2xl flex flex-col overflow-hidden border border-slate-200'}>
         
         {/* Top Header - Green #1A5C3A with Back Button */}
         <header className="bg-[#1A5C3A] text-white px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between shrink-0 shadow-md">
           <div className="flex items-center gap-3">
-            <button
-              onClick={onClose}
-              className="p-1.5 -ml-1.5 rounded-full hover:bg-white/15 active:bg-white/20 transition flex items-center gap-1.5 text-white cursor-pointer"
-              aria-label="Back to Calendar"
-              title="Back to Calendar"
-            >
-              <ArrowLeft className="w-5 h-5 stroke-[2.5]" />
-              <span className="text-sm font-bold sm:inline hidden">Back</span>
-            </button>
+            {!asPage && (
+              <button
+                onClick={onClose}
+                className="p-1.5 -ml-1.5 rounded-full hover:bg-white/15 active:bg-white/20 transition flex items-center gap-1.5 text-white cursor-pointer"
+                aria-label="Back to Calendar"
+                title="Back to Calendar"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.5]" />
+                <span className="text-sm font-bold sm:inline hidden">Back</span>
+              </button>
+            )}
             <div>
               <h2 className="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
                 Khasi Jaintia Market Guide
@@ -103,17 +106,19 @@ export const MarketGuideModal: React.FC<MarketGuideModalProps> = ({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-white/15 text-white/90 hover:text-white transition cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {!asPage && (
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-full hover:bg-white/15 text-white/90 hover:text-white transition cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </header>
 
         {/* Scrollable Content Container */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50 text-slate-800">
+        <div className={asPage ? 'p-4 sm:p-6 space-y-6 bg-slate-50 text-slate-800' : 'flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50 text-slate-800'}>
           
           {/* ========================================================
               1. TODAY'S MARKET - TOP BANNER
@@ -553,20 +558,29 @@ export const MarketGuideModal: React.FC<MarketGuideModalProps> = ({
         </div>
 
         {/* Bottom Footer Bar with Back button */}
-        <footer className="p-3 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
-          <div className="text-[11px] text-slate-500 hidden sm:block">
-            Khasi Jaintia Calendar • Traditional 8-day revolving market system
-          </div>
-          <button
-            onClick={onClose}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1A5C3A] hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer ml-auto"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Calendar</span>
-          </button>
-        </footer>
+        {!asPage && (
+          <footer className="p-3 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+            <div className="text-[11px] text-slate-500 hidden sm:block">
+              Khasi Jaintia Calendar • Traditional 8-day revolving market system
+            </div>
+            <button
+              onClick={onClose}
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#1A5C3A] hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer ml-auto"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Calendar</span>
+            </button>
+          </footer>
+        )}
 
       </div>
+  );
+
+  if (asPage) return innerContent;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-3 md:p-5 overflow-y-auto">
+      {innerContent}
     </div>
   );
 };

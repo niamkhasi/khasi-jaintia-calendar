@@ -9,6 +9,7 @@ interface PaywallModalProps {
   onOpenHelpAndComplaint: () => void;
   tempSlotsCount: number;
   permSlotsCount: number;
+  asPage?: boolean;
 }
 
 export const PaywallModal: React.FC<PaywallModalProps> = ({
@@ -17,7 +18,8 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   onPurchaseSuccess,
   onOpenHelpAndComplaint,
   tempSlotsCount,
-  permSlotsCount
+  permSlotsCount,
+  asPage = false,
 }) => {
   const [selectedProduct, setSelectedProduct] = useState<'temporary_holiday' | 'permanent_holiday'>('temporary_holiday');
   const [purchasing, setPurchasing] = useState(false);
@@ -50,14 +52,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   const tempProd = BILLING_PRODUCTS.temporary_holiday;
   const permProd = BILLING_PRODUCTS.permanent_holiday;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-hidden">
-      <div 
-        className="w-full h-full sm:h-auto sm:max-h-[92vh] max-w-lg bg-white sm:rounded-3xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 animate-in zoom-in-95 duration-200 flex flex-col"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="paywall-title"
-      >
+  const cardContent = (
+    <div 
+      className={asPage ? 'w-full bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'w-full h-full sm:h-auto sm:max-h-[92vh] max-w-lg bg-white sm:rounded-3xl shadow-2xl overflow-hidden border-0 sm:border sm:border-slate-200 animate-in zoom-in-95 duration-200 flex flex-col'}
+      role={asPage ? undefined : 'dialog'}
+      aria-modal={asPage ? undefined : true}
+      aria-labelledby="paywall-title"
+    >
         {/* Header - Fixed on top, always visible with small X button */}
         <div className="bg-[#0e2a3a] text-white p-4 sm:p-5 relative shrink-0 border-b border-white/10 z-20">
           <div className="flex items-center justify-between gap-3">
@@ -74,15 +75,17 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
-              aria-label="Close / Exit"
-              title="Close / Exit"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {!asPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
+                aria-label="Close / Exit"
+                title="Close / Exit"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-slate-300 mt-2 leading-relaxed">
@@ -111,7 +114,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         </div>
 
         {/* Options Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        <div className={asPage ? 'p-4 sm:p-6 space-y-4' : 'p-4 sm:p-6 overflow-y-auto space-y-4'}>
           
           {/* Error Banner */}
           {purchaseError && (
@@ -247,26 +250,49 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
           {/* Help & Complaint Link */}
           <div className="flex items-center justify-between text-xs pt-1 px-1">
-            <button
-              type="button"
-              onClick={onOpenHelpAndComplaint}
-              className="font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1 transition cursor-pointer"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>Help & Complaint (WhatsApp Support)</span>
-            </button>
+            {asPage ? (
+              <a
+                href="/help"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenHelpAndComplaint();
+                }}
+                className="font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1 transition cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>Help & Complaint (WhatsApp Support)</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenHelpAndComplaint}
+                className="font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1 transition cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>Help & Complaint (WhatsApp Support)</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-slate-500 hover:text-slate-800 font-semibold text-xs cursor-pointer"
-            >
-              Cancel
-            </button>
+            {!asPage && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-slate-500 hover:text-slate-800 font-semibold text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
           </div>
         </div>
 
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4 overflow-hidden">
+      {cardContent}
     </div>
   );
 };

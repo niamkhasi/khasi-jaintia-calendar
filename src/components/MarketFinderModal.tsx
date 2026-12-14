@@ -7,13 +7,15 @@ interface MarketFinderModalProps {
   currentMonth?: number;
   onClose: () => void;
   onSelectDate: (year: number, month: number, day: number) => void;
+  asPage?: boolean;
 }
 
 export const MarketFinderModal: React.FC<MarketFinderModalProps> = ({
   currentYear,
   currentMonth,
   onClose,
-  onSelectDate
+  onSelectDate,
+  asPage = false,
 }) => {
   const [targetMarketIdx, setTargetMarketIdx] = useState<number>(0); // Default to Ïewduh / Hat
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -57,9 +59,8 @@ export const MarketFinderModal: React.FC<MarketFinderModalProps> = ({
     return list;
   }, [selectedYear, selectedMonth, targetMarketIdx, onlyUpcoming]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-xl rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
+  const cardContent = (
+    <div className={asPage ? 'relative w-full rounded-2xl bg-white shadow-sm overflow-hidden border border-slate-200 flex flex-col' : 'relative w-full max-w-xl rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]'}>
         
         {/* Header */}
         <div className="bg-[#0e2a3a] text-white p-4 sm:p-5 shrink-0 border-b border-white/10">
@@ -77,13 +78,15 @@ export const MarketFinderModal: React.FC<MarketFinderModalProps> = ({
                 </p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {!asPage && (
+              <button
+                onClick={onClose}
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -201,7 +204,7 @@ export const MarketFinderModal: React.FC<MarketFinderModalProps> = ({
         </div>
 
         {/* List of Matching Market Dates */}
-        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-2 flex-1">
+        <div className={asPage ? 'p-3.5 sm:p-4 space-y-2' : 'p-3.5 sm:p-4 overflow-y-auto space-y-2 flex-1'}>
           {matchingDates.length > 0 ? (
             matchingDates.map((item, idx) => (
               <div
@@ -251,16 +254,25 @@ export const MarketFinderModal: React.FC<MarketFinderModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
+        {!asPage && (
+          <div className="p-3.5 sm:p-4 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+            <button
+              onClick={onClose}
+              className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        )}
 
       </div>
+  );
+
+  if (asPage) return cardContent;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+      {cardContent}
     </div>
   );
 };

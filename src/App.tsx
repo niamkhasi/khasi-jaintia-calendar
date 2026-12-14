@@ -1772,8 +1772,8 @@ export default function App() {
         {/* Footer with new order */}
         <footer className="text-center p-6 md:p-8 bg-[#0e2a3a] text-white space-y-3 sm:space-y-4 no-print">
           
-          {/* 1. First line on top: Real links shown in Chrome Browser View; hidden in Installed App View */}
-          {!isApp && (
+          {/* 1. First line on top: Real links in Chrome Browser View; popup buttons in Installed App View */}
+          {!isApp ? (
             <div className="flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-2">
               <a
                 href="/about"
@@ -1806,6 +1806,40 @@ export default function App() {
               >
                 Contact Us
               </a>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-2">
+              <button
+                type="button"
+                onClick={() => setShowAboutUs(true)}
+                className="text-white hover:text-[#f1c40f] font-bold text-sm sm:text-base px-2.5 py-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition cursor-pointer"
+              >
+                About Us
+              </button>
+              <span className="text-white/40 font-normal select-none" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={() => setShowPrivacyPolicy(true)}
+                className="text-white hover:text-[#f1c40f] font-bold text-sm sm:text-base px-2.5 py-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition cursor-pointer"
+              >
+                Privacy Policy
+              </button>
+              <span className="text-white/40 font-normal select-none" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={() => setShowTerms(true)}
+                className="text-white hover:text-[#f1c40f] font-bold text-sm sm:text-base px-2.5 py-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition cursor-pointer"
+              >
+                Terms &amp; Conditions
+              </button>
+              <span className="text-white/40 font-normal select-none" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={() => setShowContactUs(true)}
+                className="text-white hover:text-[#f1c40f] font-bold text-sm sm:text-base px-2.5 py-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition cursor-pointer"
+              >
+                Contact Us
+              </button>
             </div>
           )}
 

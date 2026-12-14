@@ -56,9 +56,9 @@ dependencies {
     // Google Official Android Browser Helper (Trusted Web Activity)
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
     
-    // Google Play Billing v6 Integration
-    implementation 'com.android.billingclient:billing:6.2.1'
-    implementation 'com.google.androidbrowserhelper:billing:1.0.0-alpha11'
+    // Google Play Billing Integration
+    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.google.androidbrowserhelper:billing:1.1.0'
 
     // AndroidX Support & Material
     implementation 'androidx.appcompat:appcompat:1.6.1'

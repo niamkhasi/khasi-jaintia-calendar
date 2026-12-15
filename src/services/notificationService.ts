@@ -56,20 +56,32 @@ export const DEFAULT_AUTO_NOTIFICATION_SETTINGS: AutoNotificationSettings = {
   upcomingFestivalEnabled: false,
 };
 
+function dedupeById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const item of items) {
+    if (!item || !item.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    unique.push(item);
+  }
+  return unique;
+}
+
 export function getCachedAdminNotifications(): AdminNotificationItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_NOTIFS);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? dedupeById(parsed) : [];
   } catch {
     return [];
   }
 }
 
 export function saveCachedAdminNotifications(items: AdminNotificationItem[]): void {
+  const unique = dedupeById(items);
   try {
-    localStorage.setItem(STORAGE_KEY_CUSTOM_NOTIFS, JSON.stringify(items));
-    window.dispatchEvent(new CustomEvent(ADMIN_NOTIFICATIONS_UPDATED_EVENT, { detail: items }));
+    localStorage.setItem(STORAGE_KEY_CUSTOM_NOTIFS, JSON.stringify(unique));
+    window.dispatchEvent(new CustomEvent(ADMIN_NOTIFICATIONS_UPDATED_EVENT, { detail: unique }));
   } catch (err) {
     console.warn('Failed to cache admin notifications locally:', err);
   }
@@ -239,7 +251,10 @@ export async function sendCustomNotification(
   try {
     await setDoc(doc(db, ADMIN_NOTIFICATIONS_COLLECTION, id), payload);
     const created: AdminNotificationItem = { id, ...payload };
-    const updated = [created, ...getCachedAdminNotifications()].slice(0, 30);
+    const updated = dedupeById([
+      created,
+      ...getCachedAdminNotifications().filter((item) => item.id !== created.id),
+    ]).slice(0, 30);
     saveCachedAdminNotifications(updated);
     return created;
   } catch (error) {
@@ -335,9 +350,11 @@ export function computeAutoNotifications(
     deletedHolidayKeys
   ).filter((h) => !h.isPrivateDeviceOnly);
 
-  // 1. Festival Notification (today's cultural festivals)
+  // 1. Festival Notification (today's cultural & festivals)
   if (autoSettings.festivalEnabled) {
-    const todayFestivals = todayList.filter((h) => h.type === 'cultural');
+    const todayFestivals = todayList.filter(
+      (h) => h.type === 'cultural' || h.type === 'user_paid'
+    );
     todayFestivals.forEach((h) => {
       seenTodayHolidayIds.add(h.id);
       results.push({
@@ -387,6 +404,7 @@ export function computeAutoNotifications(
 
     checkList.forEach(({ holiday, year }) => {
       if (holiday.isPrivateDeviceOnly) return;
+      if (holiday.type !== 'cultural' && holiday.type !== 'user_paid') return;
       const targetUtc = Date.UTC(year, holiday.month, holiday.day);
       const diffDays = Math.round((targetUtc - startUtc) / 86400000);
       if (diffDays >= 1 && diffDays <= 7) {
@@ -432,7 +450,8 @@ export function buildBellNotificationFeed(
     now
   );
 
-  const customItems: BellNotificationItem[] = customNotifications.map((item) => {
+  const uniqueCustomNotifications = dedupeById(customNotifications);
+  const customItems: BellNotificationItem[] = uniqueCustomNotifications.map((item) => {
     let dateLabel = 'Admin Announcement';
     if (item.createdAt) {
       const parsed = new Date(item.createdAt);
@@ -455,5 +474,9 @@ export function buildBellNotificationFeed(
     };
   });
 
-  return [...autoItems.filter((a) => a.source !== 'upcoming'), ...customItems, ...autoItems.filter((a) => a.source === 'upcoming')];
+  return dedupeById([
+    ...autoItems.filter((a) => a.source !== 'upcoming'),
+    ...customItems,
+    ...autoItems.filter((a) => a.source === 'upcoming'),
+  ]);
 }

@@ -27,7 +27,9 @@ import {
   FileText,
   Menu,
   Bell,
-  LayoutGrid
+  LayoutGrid,
+  Lock,
+  CalendarClock
 } from 'lucide-react';
 import { 
   KHASI_MONTHS, 
@@ -89,6 +91,7 @@ import {
 import { WidgetsModal } from './components/WidgetsModal';
 import { AdminNotificationModal } from './components/AdminNotificationModal';
 import { NotificationBellModal } from './components/NotificationBellModal';
+import { UpcomingFestivalsModal } from './components/UpcomingFestivalsModal';
 import {
   AdminNotificationItem,
   AutoNotificationSettings,
@@ -175,6 +178,7 @@ export default function App() {
   // Top-right 3-line menu, Widgets, Admin Notification Center, & Bell Inbox
   const [showTopRightMenu, setShowTopRightMenu] = useState<boolean>(false);
   const [showWidgetsModal, setShowWidgetsModal] = useState<boolean>(false);
+  const [showUpcomingFestivalsModal, setShowUpcomingFestivalsModal] = useState<boolean>(false);
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
@@ -1387,8 +1391,38 @@ export default function App() {
                 {showTopRightMenu && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
+                    className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
                   >
+                    {/* Upcoming Festivals - Available to all users */}
+                    {!isApp ? (
+                      <a
+                        href="/upcoming-festivals"
+                        role="menuitem"
+                        onClick={(e) => {
+                          setShowTopRightMenu(false);
+                          navigateToPage('/upcoming-festivals', e);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                      >
+                        <CalendarClock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Upcoming Festivals</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowTopRightMenu(false);
+                          setShowUpcomingFestivalsModal(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                      >
+                        <CalendarClock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Upcoming Festivals</span>
+                      </button>
+                    )}
+
+                    {/* Widgets - Unlocked for Admin, Locked (Coming Soon) for all other users */}
                     {!isApp ? (
                       <a
                         href="/add-widget"
@@ -1397,10 +1431,21 @@ export default function App() {
                           setShowTopRightMenu(false);
                           navigateToPage('/add-widget', e);
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
                       >
-                        <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
-                        <span>Add Widget</span>
+                        <div className="flex items-center gap-2.5">
+                          {isAdmin ? (
+                            <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          ) : (
+                            <Lock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          )}
+                          <span>{isAdmin ? 'Add Widget' : 'Widgets'}</span>
+                        </div>
+                        {!isAdmin && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-[#f1c40f]/50 text-[#f1c40f] text-[9px] font-black uppercase tracking-wide shrink-0">
+                            Coming Soon
+                          </span>
+                        )}
                       </a>
                     ) : (
                       <button
@@ -1410,10 +1455,21 @@ export default function App() {
                           setShowTopRightMenu(false);
                           setShowWidgetsModal(true);
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
                       >
-                        <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
-                        <span>Add Widget</span>
+                        <div className="flex items-center gap-2.5">
+                          {isAdmin ? (
+                            <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          ) : (
+                            <Lock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          )}
+                          <span>{isAdmin ? 'Add Widget' : 'Widgets'}</span>
+                        </div>
+                        {!isAdmin && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-[#f1c40f]/50 text-[#f1c40f] text-[9px] font-black uppercase tracking-wide shrink-0">
+                            Coming Soon
+                          </span>
+                        )}
                       </button>
                     )}
 
@@ -1676,7 +1732,23 @@ export default function App() {
               {activeWebsiteRoute === '/add-widget' && (
                 <WidgetsModal
                   isPageMode
+                  isAdmin={isAdmin}
                   onClose={() => navigateToPage('/')}
+                />
+              )}
+
+              {activeWebsiteRoute === '/upcoming-festivals' && (
+                <UpcomingFestivalsModal
+                  asPage
+                  onClose={() => navigateToPage('/')}
+                  onSelectDate={(y, m, d) => {
+                    setCurrentYear(y);
+                    setCurrentMonth(m);
+                    navigateToPage('/');
+                    setSelectedDayInfo({ year: y, month: m, day: d });
+                  }}
+                  customHolidays={calendarHolidays}
+                  deletedHolidayKeys={deletedHolidayKeys}
                 />
               )}
             </WebsitePageLayout>
@@ -2387,9 +2459,27 @@ export default function App() {
         />
       )}
 
-      {/* Widgets Modal - Available to all users */}
+      {/* Widgets Modal - Locked (Coming Soon) for regular users, unlocked for Admin */}
       {showWidgetsModal && (
-        <WidgetsModal onClose={() => setShowWidgetsModal(false)} />
+        <WidgetsModal
+          isAdmin={isAdmin}
+          onClose={() => setShowWidgetsModal(false)}
+        />
+      )}
+
+      {/* Upcoming Festivals Modal - Auto-rotates from calendar festival & holiday list */}
+      {showUpcomingFestivalsModal && (
+        <UpcomingFestivalsModal
+          onClose={() => setShowUpcomingFestivalsModal(false)}
+          onSelectDate={(y, m, d) => {
+            setShowUpcomingFestivalsModal(false);
+            setCurrentYear(y);
+            setCurrentMonth(m);
+            setSelectedDayInfo({ year: y, month: m, day: d });
+          }}
+          customHolidays={calendarHolidays}
+          deletedHolidayKeys={deletedHolidayKeys}
+        />
       )}
 
       {/* Notification Bell Inbox Modal - Available to all users */}

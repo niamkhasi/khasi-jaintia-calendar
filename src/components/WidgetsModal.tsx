@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Info, LayoutGrid, Plus, Smartphone, X } from 'lucide-react';
+import { CheckCircle2, Info, LayoutGrid, Lock, Plus, Smartphone, X } from 'lucide-react';
 import {
   BELOW_ANDROID_12_INSTRUCTION,
   REMOVE_WIDGET_INSTRUCTION,
@@ -14,6 +14,7 @@ import {
 interface WidgetsModalProps {
   onClose: () => void;
   isPageMode?: boolean;
+  isAdmin?: boolean;
 }
 
 const WidgetLiveCardPreview: React.FC<{
@@ -246,23 +247,46 @@ export const WidgetsContent: React.FC = () => {
   );
 };
 
-export const WidgetsModal: React.FC<WidgetsModalProps> = ({ onClose, isPageMode = false }) => {
+const LockedComingSoonView: React.FC = () => (
+  <div className="py-10 px-5 text-center bg-white rounded-2xl border-2 border-dashed border-slate-300 space-y-3 shadow-2xs">
+    <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-50 border-2 border-[#f1c40f] text-[#0e2a3a] flex items-center justify-center shadow-sm">
+      <Lock className="w-8 h-8 text-[#0e2a3a]" />
+    </div>
+    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0e2a3a] text-[#f1c40f] text-[11px] font-black uppercase tracking-wider">
+      <Lock className="w-3 h-3" />
+      <span>Coming Soon</span>
+    </div>
+    <h3 className="text-lg font-black text-[#0e2a3a]">Widgets — Coming Soon</h3>
+    <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+      KJ Calendar Home Screen Widgets are currently locked and will be unlocked for all users in an upcoming update.
+    </p>
+  </div>
+);
+
+export const WidgetsModal: React.FC<WidgetsModalProps> = ({
+  onClose,
+  isPageMode = false,
+  isAdmin = false,
+}) => {
+  const titleText = isAdmin ? 'Add Widget' : 'Widgets';
+  const subtitleText = isAdmin
+    ? 'Home Screen Widgets • Auto-updates daily at midnight'
+    : 'Coming Soon';
+
   if (isPageMode) {
     return (
       <div className="bg-white rounded-3xl border-2 border-[#0e2a3a] shadow-lg overflow-hidden">
         <div className="bg-[#0e2a3a] text-white px-5 py-4 flex items-center gap-2.5 border-b-2 border-[#f1c40f]">
           <div className="w-9 h-9 rounded-xl bg-[#f1c40f] text-slate-950 flex items-center justify-center shadow-sm">
-            <LayoutGrid className="w-5 h-5" />
+            {isAdmin ? <LayoutGrid className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
           </div>
           <div>
-            <h2 className="text-base font-black tracking-tight">Add Widget</h2>
-            <p className="text-[11px] text-amber-200 font-semibold">
-              Home Screen Widgets • Auto-updates daily at midnight
-            </p>
+            <h2 className="text-base font-black tracking-tight">{titleText}</h2>
+            <p className="text-[11px] text-amber-200 font-semibold">{subtitleText}</p>
           </div>
         </div>
         <div className="p-4 sm:p-5 bg-slate-50">
-          <WidgetsContent />
+          {isAdmin ? <WidgetsContent /> : <LockedComingSoonView />}
         </div>
       </div>
     );
@@ -281,22 +305,20 @@ export const WidgetsModal: React.FC<WidgetsModalProps> = ({ onClose, isPageMode 
         <div className="bg-[#0e2a3a] text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#f1c40f] shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#f1c40f] text-slate-950 flex items-center justify-center shadow-sm">
-              <LayoutGrid className="w-5 h-5" />
+              {isAdmin ? <LayoutGrid className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
             </div>
             <div>
               <h2 id="widgets-modal-title" className="text-base font-black tracking-tight">
-                Add Widget
+                {titleText}
               </h2>
-              <p className="text-[11px] text-amber-200 font-semibold">
-                Home Screen Widgets • Auto-updates daily at midnight
-              </p>
+              <p className="text-[11px] text-amber-200 font-semibold">{subtitleText}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
-            aria-label="Close Add Widget"
+            aria-label="Close Widgets"
           >
             <X className="w-5 h-5" />
           </button>
@@ -304,7 +326,7 @@ export const WidgetsModal: React.FC<WidgetsModalProps> = ({ onClose, isPageMode 
 
         {/* Body */}
         <div className="p-4 sm:p-5 overflow-y-auto bg-slate-50">
-          <WidgetsContent />
+          {isAdmin ? <WidgetsContent /> : <LockedComingSoonView />}
         </div>
       </div>
     </div>

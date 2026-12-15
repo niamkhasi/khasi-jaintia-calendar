@@ -13,7 +13,8 @@ export type WebsitePageRoute =
   | '/privacy-policy'
   | '/terms'
   | '/contact'
-  | '/add-widget';
+  | '/add-widget'
+  | '/upcoming-festivals';
 
 export interface WebsitePageMeta {
   title: string;
@@ -93,6 +94,12 @@ export const WEBSITE_PAGE_META: Record<WebsitePageRoute, WebsitePageMeta> = {
     heading: 'Add Widget — KJ Calendar Home Screen Widgets',
     intro:
       'Preview and add Khasi Jaintia Calendar widgets to your Android Home Screen so you can check today’s English and Khasi date along with the 8 Sngi Ïew market day at a glance. Choose between three clean white KJ Calendar widget styles: Medium (3×2) with full date, big weekday, and Sngi Ïew, Medium (2×1) single row, or Compact (2×1) with Khasi month name. Each widget automatically refreshes every day at midnight (00:00) using your phone’s date without needing to open the app. Select a widget card below and tap Add Widget to pin it directly onto your Home Screen.',
+  },
+  '/upcoming-festivals': {
+    title: 'Upcoming Festivals | Khasi Jaintia Calendar',
+    heading: 'Upcoming Festivals — Khasi Jaintia Calendar',
+    intro:
+      'Discover the very next festival and public holiday coming up on the Khasi Jaintia Calendar with full cultural descriptions, Khasi month names, and Sngi Ïew market day details. This automatic schedule reads directly from the calendar’s festivals and holidays directory for both the current year and next year. Once each festival date finishes, the next upcoming festival moves into the spotlight automatically without needing any manual updates. Tap any festival card below to jump straight to its date on the calendar.',
   },
 };
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Bell, Send, Trash2, X, Sparkles, CalendarDays, CalendarClock, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
   AdminNotificationItem,
@@ -35,15 +35,19 @@ export const AdminNotificationModal: React.FC<AdminNotificationModalProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [localAuto, setLocalAuto] = useState<AutoNotificationSettings>(autoSettings);
+  const isSubmittingRef = useRef(false);
 
   const handleSendCustom = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || sending) return;
+
     const trimmed = messageInput.trim();
     if (!trimmed) {
       setFeedback({ type: 'error', text: 'Please type a notification message to send.' });
       return;
     }
 
+    isSubmittingRef.current = true;
     setSending(true);
     setFeedback(null);
     try {
@@ -57,6 +61,7 @@ export const AdminNotificationModal: React.FC<AdminNotificationModalProps> = ({
         text: err instanceof Error ? err.message : 'Failed to send notification. Please check your connection.',
       });
     } finally {
+      isSubmittingRef.current = false;
       setSending(false);
     }
   };

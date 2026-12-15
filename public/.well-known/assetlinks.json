@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "com.khasijaintiacalendar.muni",
+        "package_name": "com.khasijaintiacalendar.koi",
         "sha256_cert_fingerprints": ["A3:D8:B9:35:2B:D1:80:3D:E1:C1:45:09:D1:E7:39:CF:D1:9F:28:23:9A:BF:01:E9:4D:CC:84:EA:5C:2A:5F:FA"]
       }
     }]

@@ -131,6 +131,7 @@ export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(
     () => !(!detectIsApp() && typeof window !== 'undefined' && isWebsiteSubPageRoute(window.location.pathname))
   );
+  const handleDismissSplash = useCallback(() => setShowSplash(false), []);
   const [currentYear, setCurrentYear] = useState<number>(2026);
   const [currentMonth, setCurrentMonth] = useState<number>(9); // 0-indexed (9 = October)
   const [nameMode, setNameMode] = useState<NameMode>('Dual');

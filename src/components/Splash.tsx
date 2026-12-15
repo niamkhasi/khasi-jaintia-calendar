@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface SplashProps {
   onDismiss: () => void;
@@ -6,25 +6,46 @@ interface SplashProps {
 
 export const Splash: React.FC<SplashProps> = ({ onDismiss }) => {
   const [fading, setFading] = useState(false);
+  const onDismissRef = useRef(onDismiss);
+  const dismissedRef = useRef(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setFading(true);
-      setTimeout(onDismiss, 800);
-    }, 2200);
-
-    return () => clearTimeout(timer);
+    onDismissRef.current = onDismiss;
   }, [onDismiss]);
 
+  useEffect(() => {
+    const fadeTimer = setTimeout(() => {
+      setFading(true);
+    }, 2500);
+
+    const dismissTimer = setTimeout(() => {
+      if (!dismissedRef.current) {
+        dismissedRef.current = true;
+        onDismissRef.current();
+      }
+    }, 3000);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(dismissTimer);
+    };
+  }, []);
+
   const handleManualEnter = () => {
+    if (dismissedRef.current) return;
     setFading(true);
-    setTimeout(onDismiss, 300);
+    setTimeout(() => {
+      if (!dismissedRef.current) {
+        dismissedRef.current = true;
+        onDismissRef.current();
+      }
+    }, 250);
   };
 
   return (
     <div
       onClick={handleManualEnter}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0e2a3a] text-white text-center cursor-pointer select-none transition-opacity duration-700 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0e2a3a] text-white text-center cursor-pointer select-none transition-opacity duration-500 ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

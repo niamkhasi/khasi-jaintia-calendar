@@ -247,8 +247,42 @@
         },
         "updatedBy": {
           "type": "string"
+        },
+        "festivalEnabled": {
+          "type": "boolean"
+        },
+        "holidaysEnabled": {
+          "type": "boolean"
+        },
+        "upcomingFestivalEnabled": {
+          "type": "boolean"
         }
       }
+    },
+    "adminNotification": {
+      "title": "Admin Notification",
+      "description": "Custom notification broadcast by administrators to the user bell inbox",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["message", "createdAt", "createdBy"]
     }
   },
   "firestore": {
@@ -256,7 +290,13 @@
       "schema": {
         "$ref": "#/entities/appSetting"
       },
-      "description": "Publicly readable application settings like banner carousel; writable only by verified administrators."
+      "description": "Publicly readable application settings like banner carousel and auto-notification toggles; writable only by verified administrators."
+    },
+    "/admin_notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/adminNotification"
+      },
+      "description": "Publicly readable broadcast notifications sent by admins for the user bell inbox; writable only by verified administrators."
     },
     "/all_holidays/{holidayId}": {
       "schema": {

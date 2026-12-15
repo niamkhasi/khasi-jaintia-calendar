@@ -24,7 +24,10 @@ import {
   Scale,
   X,
   Clock,
-  FileText
+  FileText,
+  Menu,
+  Bell,
+  LayoutGrid
 } from 'lucide-react';
 import { 
   KHASI_MONTHS, 
@@ -83,6 +86,24 @@ import {
   isWebsiteSubPageRoute,
   normalizeWebsitePath,
 } from './components/WebsitePageLayout';
+import { WidgetsModal } from './components/WidgetsModal';
+import { AdminNotificationModal } from './components/AdminNotificationModal';
+import { NotificationBellModal } from './components/NotificationBellModal';
+import {
+  AdminNotificationItem,
+  AutoNotificationSettings,
+  DEFAULT_AUTO_NOTIFICATION_SETTINGS,
+  ADMIN_NOTIFICATIONS_UPDATED_EVENT,
+  AUTO_NOTIFICATIONS_UPDATED_EVENT,
+  BELL_SEEN_UPDATED_EVENT,
+  buildBellNotificationFeed,
+  getCachedAdminNotifications,
+  getCachedAutoNotificationSettings,
+  getSeenBellNotificationIds,
+  markBellNotificationsAsSeen,
+  subscribeToAdminNotifications,
+  subscribeToAutoNotificationSettings,
+} from './services/notificationService';
 
 const DEFAULT_DOCUMENT_TITLE = 'Khasi Jaintia Calendar - 8 Sngi Iew | By Ieij Iala Ka Jong';
 
@@ -151,6 +172,20 @@ export default function App() {
   const [fireworksPreviewNonce, setFireworksPreviewNonce] = useState<number>(0);
   const [showFireworksSettings, setShowFireworksSettings] = useState<boolean>(false);
 
+  // Top-right 3-line menu, Widgets, Admin Notification Center, & Bell Inbox
+  const [showTopRightMenu, setShowTopRightMenu] = useState<boolean>(false);
+  const [showWidgetsModal, setShowWidgetsModal] = useState<boolean>(false);
+  const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
+  const [showBellModal, setShowBellModal] = useState<boolean>(false);
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
+    getCachedAdminNotifications()
+  );
+  const [autoNotificationSettings, setAutoNotificationSettings] = useState<AutoNotificationSettings>(() =>
+    getCachedAutoNotificationSettings()
+  );
+  const [seenBellIds, setSeenBellIds] = useState<Set<string>>(() => getSeenBellNotificationIds());
+  const topRightMenuRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     let syncTimer: any;
     const handleSlotsSync = () => {
@@ -213,15 +248,50 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
 
+    const unsubscribeAdminNotifs = subscribeToAdminNotifications((items) => {
+      setAdminNotifications(items);
+    });
+    const unsubscribeAutoNotifSettings = subscribeToAutoNotificationSettings((settings) => {
+      setAutoNotificationSettings(settings || DEFAULT_AUTO_NOTIFICATION_SETTINGS);
+    });
+
+    const handleAdminNotifsEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<AdminNotificationItem[]>;
+      setAdminNotifications(customEvent.detail || getCachedAdminNotifications());
+    };
+    const handleAutoNotifsEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<AutoNotificationSettings>;
+      setAutoNotificationSettings(customEvent.detail || getCachedAutoNotificationSettings());
+    };
+    const handleBellSeenEvent = () => {
+      setSeenBellIds(getSeenBellNotificationIds());
+    };
+    const handleOutsideMenuClick = (e: MouseEvent) => {
+      if (topRightMenuRef.current && !topRightMenuRef.current.contains(e.target as Node)) {
+        setShowTopRightMenu(false);
+      }
+    };
+
+    window.addEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleAdminNotifsEvent);
+    window.addEventListener(AUTO_NOTIFICATIONS_UPDATED_EVENT, handleAutoNotifsEvent);
+    window.addEventListener(BELL_SEEN_UPDATED_EVENT, handleBellSeenEvent);
+    document.addEventListener('mousedown', handleOutsideMenuClick);
+
     return () => {
       if (syncTimer) clearTimeout(syncTimer);
       unsubscribeBanner();
       unsubscribeFireworks();
+      unsubscribeAdminNotifs();
+      unsubscribeAutoNotifSettings();
       window.removeEventListener('billing_slots_updated', handleSlotsSync);
       window.removeEventListener('storage', handleSlotsSync);
       window.removeEventListener('kj_banner_updated', handleBannerUpdate);
       window.removeEventListener('kj_holidays_synced', handleHolidaysSynced);
       window.removeEventListener(FIREWORKS_UPDATED_EVENT, handleFireworksUpdate);
+      window.removeEventListener(ADMIN_NOTIFICATIONS_UPDATED_EVENT, handleAdminNotifsEvent);
+      window.removeEventListener(AUTO_NOTIFICATIONS_UPDATED_EVENT, handleAutoNotifsEvent);
+      window.removeEventListener(BELL_SEEN_UPDATED_EVENT, handleBellSeenEvent);
+      document.removeEventListener('mousedown', handleOutsideMenuClick);
       if (typeof mediaQuery.removeEventListener === 'function') {
         mediaQuery.removeEventListener('change', handleDisplayModeChange);
       }
@@ -309,6 +379,30 @@ export default function App() {
   const todayNow = new Date();
   const todayHolidays = getHolidaysForDate(todayNow.getFullYear(), todayNow.getMonth(), todayNow.getDate(), calendarHolidays, deletedHolidayKeys);
   const holidayToday = todayHolidays.length > 0 ? todayHolidays[0] : null;
+
+  const bellNotifications = useMemo(
+    () =>
+      buildBellNotificationFeed(
+        adminNotifications,
+        autoNotificationSettings,
+        customHolidays,
+        deletedHolidayKeys
+      ),
+    [adminNotifications, autoNotificationSettings, customHolidays, deletedHolidayKeys]
+  );
+
+  const unseenBellCount = useMemo(
+    () => bellNotifications.filter((item) => !seenBellIds.has(item.id)).length,
+    [bellNotifications, seenBellIds]
+  );
+
+  const handleOpenBellModal = useCallback(() => {
+    setShowTopRightMenu(false);
+    setShowBellModal(true);
+    if (bellNotifications.length > 0) {
+      markBellNotificationsAsSeen(bellNotifications.map((item) => item.id));
+    }
+  }, [bellNotifications]);
 
   // Open Add Holiday Flow:
   // 1. If not signed in -> popup Google sign in first.
@@ -803,7 +897,7 @@ export default function App() {
               <a
                 href="/"
                 onClick={(e) => navigateToPage('/', e)}
-                className="flex items-center gap-3 hover:opacity-95 transition"
+                className="flex items-center gap-3 hover:opacity-95 transition order-1"
               >
                 <div className="w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden shrink-0 shadow-lg flex items-center justify-center bg-transparent">
                   <img
@@ -831,7 +925,7 @@ export default function App() {
                 </div>
               </a>
             ) : (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 order-1">
                 <div className="w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden shrink-0 shadow-lg flex items-center justify-center bg-transparent">
                   <img
                     src="/khasi-jaintia-logo-2026.png?v=20261111"
@@ -854,7 +948,7 @@ export default function App() {
             )}
 
             {/* Quick Action Navigation Buttons */}
-            <div className="flex flex-wrap items-center gap-1.5 md:gap-2 ml-auto">
+            <div className="flex flex-wrap items-center gap-1.5 md:gap-2 order-3 lg:order-2 w-full lg:w-auto lg:ml-auto">
               
               {/* PRIMARY ACTION: + Add Holiday */}
               {!isApp ? (
@@ -1261,6 +1355,87 @@ export default function App() {
               <PWAInstallButton />
             </div>
 
+            {/* Top-Right Corner: Bell Icon & Three-Line Bar Menu */}
+            <div className="flex items-center gap-1.5 order-2 lg:order-3 ml-auto lg:ml-0 shrink-0" ref={topRightMenuRef}>
+              <button
+                type="button"
+                onClick={handleOpenBellModal}
+                className="relative p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer border border-white/10"
+                title="Notifications"
+                aria-label="Open notifications"
+              >
+                <Bell className="w-5 h-5 text-[#f1c40f]" />
+                {unseenBellCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center shadow-md border-2 border-[#0e2a3a]">
+                    {unseenBellCount > 9 ? '9+' : unseenBellCount}
+                  </span>
+                )}
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowTopRightMenu((prev) => !prev)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer border border-white/10"
+                  title="Menu"
+                  aria-label="Open menu"
+                  aria-expanded={showTopRightMenu}
+                >
+                  <Menu className="w-5 h-5 text-white" />
+                </button>
+
+                {showTopRightMenu && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
+                  >
+                    {!isApp ? (
+                      <a
+                        href="/add-widget"
+                        role="menuitem"
+                        onClick={(e) => {
+                          setShowTopRightMenu(false);
+                          navigateToPage('/add-widget', e);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                      >
+                        <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Add Widget</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowTopRightMenu(false);
+                          setShowWidgetsModal(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                      >
+                        <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Add Widget</span>
+                      </button>
+                    )}
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowTopRightMenu(false);
+                          setShowAdminNotificationModal(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                      >
+                        <Bell className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Notification</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
           </div>
         </header>
 
@@ -1495,6 +1670,13 @@ export default function App() {
                   onClose={() => navigateToPage('/')}
                   defaultEmail={currentUser?.email || ''}
                   defaultName={currentUser?.displayName || ''}
+                />
+              )}
+
+              {activeWebsiteRoute === '/add-widget' && (
+                <WidgetsModal
+                  isPageMode
+                  onClose={() => navigateToPage('/')}
                 />
               )}
             </WebsitePageLayout>
@@ -2202,6 +2384,30 @@ export default function App() {
           holiday={activeWishHoliday.holiday}
           year={activeWishHoliday.year}
           onClose={() => setActiveWishHoliday(null)}
+        />
+      )}
+
+      {/* Widgets Modal - Available to all users */}
+      {showWidgetsModal && (
+        <WidgetsModal onClose={() => setShowWidgetsModal(false)} />
+      )}
+
+      {/* Notification Bell Inbox Modal - Available to all users */}
+      {showBellModal && (
+        <NotificationBellModal
+          onClose={() => setShowBellModal(false)}
+          notifications={bellNotifications}
+        />
+      )}
+
+      {/* Admin Notification Center Modal - Hidden from regular users */}
+      {showAdminNotificationModal && isAdmin && (
+        <AdminNotificationModal
+          onClose={() => setShowAdminNotificationModal(false)}
+          customNotifications={adminNotifications}
+          autoSettings={autoNotificationSettings}
+          customHolidays={customHolidays}
+          deletedHolidayKeys={deletedHolidayKeys}
         />
       )}
 

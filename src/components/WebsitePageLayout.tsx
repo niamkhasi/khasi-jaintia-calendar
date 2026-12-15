@@ -12,7 +12,8 @@ export type WebsitePageRoute =
   | '/about'
   | '/privacy-policy'
   | '/terms'
-  | '/contact';
+  | '/contact'
+  | '/add-widget';
 
 export interface WebsitePageMeta {
   title: string;
@@ -86,6 +87,12 @@ export const WEBSITE_PAGE_META: Record<WebsitePageRoute, WebsitePageMeta> = {
     heading: 'Contact Us — Khasi Jaintia Calendar',
     intro:
       'We welcome questions, feedback, festival date corrections, local event requests, and community suggestions from everyone using the Khasi Jaintia Calendar. Whether you want to report a wrong holiday date, contribute cultural or historical information, or ask about listing an event, you can email us directly or send a message using the contact form below. Our team based in East Jaintia Hills District, Meghalaya reviews all inquiries and aims to respond within 2 to 3 days. Thank you for helping keep this calendar accurate and helpful for our community.',
+  },
+  '/add-widget': {
+    title: 'Add Widget | Khasi Jaintia Calendar',
+    heading: 'Add Widget — KJ Calendar Home Screen Widgets',
+    intro:
+      'Preview and add Khasi Jaintia Calendar widgets to your Android Home Screen so you can check today’s English and Khasi date along with the 8 Sngi Ïew market day at a glance. Choose between three clean white KJ Calendar widget styles: Medium (3×2) with full date, big weekday, and Sngi Ïew, Medium (2×1) single row, or Compact (2×1) with Khasi month name. Each widget automatically refreshes every day at midnight (00:00) using your phone’s date without needing to open the app. Select a widget card below and tap Add Widget to pin it directly onto your Home Screen.',
   },
 };
 

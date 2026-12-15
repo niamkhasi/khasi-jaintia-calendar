@@ -44,6 +44,9 @@
         window.addEventListener('load', function() {
           navigator.serviceWorker.register("/sw.js", {scope: "/"})
             .then(function(reg) {
+              if (reg && typeof reg.update === 'function') {
+                reg.update();
+              }
               console.log("ServiceWorker registration successful with scope:", reg.scope);
             })
             .catch(function(err) {

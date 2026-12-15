@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -70,6 +71,80 @@
                     android:host="@string/host_name" />
             </intent-filter>
         </activity>
+
+        <!-- Transparent Pin Activity triggered by "Add Widget" inside app (Android requestPinAppWidget) -->
+        <activity
+            android:name=".widgets.WidgetPinActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="kjcalendar"
+                    android:host="pin-widget" />
+            </intent-filter>
+        </activity>
+
+        <!-- WIDGET 1 - MEDIUM (3x2): Date top, Big Day middle, Sngi Iew bottom -->
+        <receiver
+            android:name=".widgets.KjWidgetMedium3x2Provider"
+            android:exported="true"
+            android:label="@string/widget_1_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_medium_3x2" />
+        </receiver>
+
+        <!-- WIDGET 2 - MEDIUM (2x1): Single row Date left, Sngi Iew right -->
+        <receiver
+            android:name=".widgets.KjWidgetRow2x1Provider"
+            android:exported="true"
+            android:label="@string/widget_2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_row_2x1" />
+        </receiver>
+
+        <!-- WIDGET 3 - MEDIUM (2x1): Compact Khasi Date top, Sngi Iew bottom -->
+        <receiver
+            android:name=".widgets.KjWidgetCompact2x1Provider"
+            android:exported="true"
+            android:label="@string/widget_3_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_compact_2x1" />
+        </receiver>
+
+        <!-- Midnight (00:00), Reboot & Date/Time Change Auto-Update Receiver -->
+        <receiver
+            android:name=".widgets.KjMidnightAlarmReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.khasi.jaintia.calendar.ACTION_MIDNIGHT_WIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Internal Pin Success Callback Receiver -->
+        <receiver
+            android:name=".widgets.KjWidgetPinnedReceiver"
+            android:exported="false" />
 
     </application>
 

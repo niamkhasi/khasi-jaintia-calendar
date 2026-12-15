@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="12dp"
+    android:paddingTop="8dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="8dp">
+
+    <View
+        android:layout_width="4dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/widget_bar_gold" />
+
+    <!-- Left: Date ("17 Dec / Noh 2026") -->
+    <TextView
+        android:id="@+id/widget_date_left"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:text="17 Dec / Noh 2026"
+        android:textColor="#0E2A3A"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <!-- Right: Sngi Iew ("Pomtiah / Pyngkat") -->
+    <TextView
+        android:id="@+id/widget_iew_right"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/widget_iew_pill_bg"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingLeft="10dp"
+        android:paddingTop="5dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="5dp"
+        android:text="Pomtiah / Pyngkat"
+        android:textColor="#0E2A3A"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

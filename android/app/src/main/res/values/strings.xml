@@ -8,4 +8,12 @@
     <string name="admob_app_id">ca-app-pub-2632827933421052~6102872245</string>
     <string name="admob_top_banner_ad_unit_id">ca-app-pub-2632827933421052/4130268849</string>
     <string name="googleBanner">ca-app-pub-2632827933421052/4130268849</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_1_label">KJ Calendar (3×2)</string>
+    <string name="widget_1_desc">Date, big Day name, and today\'s Sngi Ïew market</string>
+    <string name="widget_2_label">KJ Calendar Row (2×1)</string>
+    <string name="widget_2_desc">Single row showing English/Khasi Date and Sngi Ïew</string>
+    <string name="widget_3_label">KJ Calendar Khasi (2×1)</string>
+    <string name="widget_3_desc">Compact Khasi month date and Sngi Ïew market</string>
 </resources>

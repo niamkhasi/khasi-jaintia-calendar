@@ -86,7 +86,7 @@ service cloud.firestore {
              data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128;
     }
 
-    // Validation for app_settings (e.g. banner carousel configuration)
+    // Validation for app_settings (e.g. banner carousel & auto-notification configuration)
     function isValidAppSetting(data) {
       return (!('enabled' in data) || data.enabled is bool) &&
              (!('customBannerDurationSeconds' in data) || (data.customBannerDurationSeconds is int && data.customBannerDurationSeconds >= 5 && data.customBannerDurationSeconds <= 60)) &&
@@ -96,16 +96,38 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64)) &&
              (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
              (!('banners' in data) || data.banners is list) &&
-             (!('googleAds' in data) || data.googleAds is map);
+             (!('googleAds' in data) || data.googleAds is map) &&
+             (!('festivalEnabled' in data) || data.festivalEnabled is bool) &&
+             (!('holidaysEnabled' in data) || data.holidaysEnabled is bool) &&
+             (!('upcomingFestivalEnabled' in data) || data.upcomingFestivalEnabled is bool);
     }
 
-    // Application Settings (Banner Carousel, custom duration 5-60s, AdMob toggles)
-    // Public read: so all calendar users automatically see live admin banners without updating app from Play Store
+    // Validation for admin_notifications (broadcasts to bell icon inbox)
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll(['message', 'createdAt', 'createdBy']) &&
+             data.keys().hasOnly(['title', 'message', 'createdAt', 'createdBy']) &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 120)) &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64 &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128;
+    }
+
+    // Application Settings (Banner Carousel, custom duration 5-60s, Auto-Notification toggles, AdMob)
+    // Public read: so all calendar users automatically see live admin settings without updating app from Play Store
     // Write: Only authorized administrators (muniphawa@gmail.com and niamkhasi@gmail.com)
     match /app_settings/{settingId} {
       allow read: if true;
       allow create, update: if isSignedIn() && isAdmin() && isValidId(settingId) && isValidAppSetting(incoming());
       allow delete: if isSignedIn() && isAdmin() && isValidId(settingId);
+    }
+
+    // Admin Broadcast Notifications for Bell Icon Inbox
+    // Public read: all users view notifications inside the bell icon
+    // Write: Only authorized administrators (muniphawa@gmail.com and niamkhasi@gmail.com)
+    match /admin_notifications/{notificationId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isAdmin() && isValidId(notificationId) && isValidAdminNotification(incoming());
+      allow delete: if isSignedIn() && isAdmin() && isValidId(notificationId);
     }
 
     // Collection: all_holidays (paid consumable holidays & admin additions)

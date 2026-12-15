@@ -1,6 +1,6 @@
 // Service Worker for Khasi Jaintia Calendar
 // Cloudflare Workers Static Assets & PWA compliant
-const CACHE_NAME = "khasi-calendar-v2.1";
+const CACHE_NAME = "khasi-calendar-v2.2";
 
 // Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
@@ -81,9 +81,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Bypass Firebase Firestore, Auth, and Google AdSense live endpoints
+  // Bypass Firebase, Google APIs, Auth, and AdSense live endpoints (allow Google Fonts)
   if (
+    (url.origin !== self.location.origin &&
+      !url.hostname.includes("fonts.googleapis.com") &&
+      !url.hostname.includes("fonts.gstatic.com")) ||
     url.hostname.includes("firestore.googleapis.com") ||
+    url.hostname.includes("firebase.googleapis.com") ||
+    url.hostname.includes("firebaseinstallations.googleapis.com") ||
     url.hostname.includes("identitytoolkit.googleapis.com") ||
     url.hostname.includes("securetoken.googleapis.com") ||
     url.hostname.includes("firebaseio.com") ||

@@ -189,7 +189,8 @@ export default function App() {
     getCachedAutoNotificationSettings()
   );
   const [seenBellIds, setSeenBellIds] = useState<Set<string>>(() => getSeenBellNotificationIds());
-  const topRightMenuRef = useRef<HTMLDivElement>(null);
+  const mobileTopRightMenuRef = useRef<HTMLDivElement>(null);
+  const desktopTopRightMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let syncTimer: any;
@@ -272,7 +273,10 @@ export default function App() {
       setSeenBellIds(getSeenBellNotificationIds());
     };
     const handleOutsideMenuClick = (e: MouseEvent) => {
-      if (topRightMenuRef.current && !topRightMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const clickedInsideMobile = mobileTopRightMenuRef.current?.contains(target);
+      const clickedInsideDesktop = desktopTopRightMenuRef.current?.contains(target);
+      if (!clickedInsideMobile && !clickedInsideDesktop) {
         setShowTopRightMenu(false);
       }
     };
@@ -857,7 +861,7 @@ export default function App() {
     <div className="min-h-screen bg-slate-100 flex flex-col justify-between selection:bg-[#f1c40f] selection:text-slate-900">
       
       {/* Splash Screen */}
-      {showSplash && <Splash onDismiss={() => setShowSplash(false)} />}
+      {showSplash && <Splash onDismiss={handleDismissSplash} />}
 
       {/* Festival Fireworks Canvas Overlay (Non-blocking, controlled by SHOW_FIREWORKS & Admin toggle/time) */}
       <FestivalFireworks
@@ -894,8 +898,424 @@ export default function App() {
         </div>
 
         {/* Top Header */}
-        <header className="bg-[#0e2a3a] text-white p-3 md:p-4 sticky top-0 z-30 shadow-md no-print">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <header className="bg-[#0e2a3a] text-white px-2.5 py-2.5 sm:px-3 sm:py-3 md:p-4 sticky top-0 z-30 shadow-md no-print">
+
+          {/* MOBILE-ONLY LOCKED HEADER (Fills full screen width; scales proportionally on small & big phones) */}
+          <div className="md:hidden mobile-locked-header flex flex-col gap-2">
+
+            {/* Mobile Header Top Row: Brand (Logo + Left-aligned Title) left, Bell + Menu aligned straight with top heading line */}
+            <div className="flex flex-nowrap items-start justify-between gap-2 min-w-0 w-full">
+              {/* Left: Logo + Title */}
+              {!isApp ? (
+                <a
+                  href="/"
+                  onClick={(e) => navigateToPage('/', e)}
+                  className="flex flex-nowrap items-start gap-2.5 min-w-0 flex-1 hover:opacity-95 transition"
+                  title="Khasi Jaintia Calendar Home"
+                >
+                  <div className="mobile-locked-logo rounded-full overflow-hidden shadow-lg flex items-center justify-center bg-transparent">
+                    <img
+                      src="/khasi-jaintia-logo-2026.png?v=20261111"
+                      alt="Khasi Jaintia Emblem"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="mobile-locked-eyebrow font-semibold text-[#f1c40f] tracking-wide uppercase whitespace-nowrap truncate">
+                      {currentYear} • KHASI JAINTIA CALENDAR
+                    </div>
+                    <div className="mobile-locked-title font-extrabold tracking-tight font-display text-white whitespace-nowrap truncate">
+                      KHASI JAINTIA CALENDAR
+                    </div>
+                    <div className="mobile-locked-subtitle text-[#f1c40f] font-semibold mt-1 whitespace-nowrap truncate">
+                      By Ieij Iala Ka Jong
+                    </div>
+                  </div>
+                </a>
+              ) : (
+                <div className="flex flex-nowrap items-start gap-2.5 min-w-0 flex-1">
+                  <div className="mobile-locked-logo rounded-full overflow-hidden shadow-lg flex items-center justify-center bg-transparent">
+                    <img
+                      src="/khasi-jaintia-logo-2026.png?v=20261111"
+                      alt="Khasi Jaintia Emblem"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 text-left">
+                    <div className="mobile-locked-eyebrow font-semibold text-[#f1c40f] tracking-wide uppercase whitespace-nowrap truncate">
+                      {currentYear} • KHASI JAINTIA CALENDAR
+                    </div>
+                    <div className="mobile-locked-title font-extrabold tracking-tight font-display text-white whitespace-nowrap truncate">
+                      KHASI JAINTIA CALENDAR
+                    </div>
+                    <div className="mobile-locked-subtitle text-[#f1c40f] font-semibold mt-1 whitespace-nowrap truncate">
+                      By Ieij Iala Ka Jong
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Right: Bell + 3-Line Menu aligned straight from top with first heading line */}
+              <div className="flex flex-nowrap items-center gap-1.5 shrink-0" ref={mobileTopRightMenuRef}>
+                <button
+                  type="button"
+                  onClick={handleOpenBellModal}
+                  className="mobile-locked-icon-btn relative rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer border border-white/10 flex items-center justify-center"
+                  title="Notifications"
+                  aria-label="Open notifications"
+                >
+                  <Bell className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  {unseenBellCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center shadow-md border-2 border-[#0e2a3a]">
+                      {unseenBellCount > 9 ? '9+' : unseenBellCount}
+                    </span>
+                  )}
+                </button>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowTopRightMenu((prev) => !prev)}
+                    className="mobile-locked-icon-btn rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer border border-white/10 flex items-center justify-center"
+                    title="Menu"
+                    aria-label="Open menu"
+                    aria-expanded={showTopRightMenu}
+                  >
+                    <Menu className="mobile-locked-btn-icon text-white" />
+                  </button>
+
+                  {showTopRightMenu && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
+                    >
+                      {/* Upcoming Festivals - Available to all users */}
+                      {!isApp ? (
+                        <a
+                          href="/upcoming-festivals"
+                          role="menuitem"
+                          onClick={(e) => {
+                            setShowTopRightMenu(false);
+                            navigateToPage('/upcoming-festivals', e);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                        >
+                          <CalendarClock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          <span>Upcoming Festivals</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowTopRightMenu(false);
+                            setShowUpcomingFestivalsModal(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer"
+                        >
+                          <CalendarClock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          <span>Upcoming Festivals</span>
+                        </button>
+                      )}
+
+                      {/* Widgets - Unlocked for Admin, Locked (Coming Soon) for all other users */}
+                      {!isApp ? (
+                        <a
+                          href="/add-widget"
+                          role="menuitem"
+                          onClick={(e) => {
+                            setShowTopRightMenu(false);
+                            navigateToPage('/add-widget', e);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            {isAdmin ? (
+                              <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                            ) : (
+                              <Lock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                            )}
+                            <span>{isAdmin ? 'Add Widget' : 'Widgets'}</span>
+                          </div>
+                          {!isAdmin && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-[#f1c40f]/50 text-[#f1c40f] text-[9px] font-black uppercase tracking-wide shrink-0">
+                              Coming Soon
+                            </span>
+                          )}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowTopRightMenu(false);
+                            setShowWidgetsModal(true);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            {isAdmin ? (
+                              <LayoutGrid className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                            ) : (
+                              <Lock className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                            )}
+                            <span>{isAdmin ? 'Add Widget' : 'Widgets'}</span>
+                          </div>
+                          {!isAdmin && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-[#f1c40f]/50 text-[#f1c40f] text-[9px] font-black uppercase tracking-wide shrink-0">
+                              Coming Soon
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowTopRightMenu(false);
+                            setShowAdminNotificationModal(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                        >
+                          <Bell className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          <span>Notification</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Mobile Button Row 1: + Add Holiday, Help, Guide, Rules (fills full width proportionally, single row) */}
+            <div className="flex flex-nowrap items-center justify-start gap-1 min-[360px]:gap-1.5 w-full">
+              {!isApp ? (
+                <a
+                  href="/add-holiday"
+                  onClick={(e) => {
+                    setAddHolidayPreselectedDate(undefined);
+                    navigateToPage('/add-holiday', e);
+                  }}
+                  className="mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black transition shadow-sm cursor-pointer"
+                  title="Add holiday to calendar"
+                >
+                  <Plus className="mobile-locked-btn-icon stroke-[3]" />
+                  <span className="font-extrabold">+ Add Holiday</span>
+                  {!isAdmin && (slots.tempSlotsCount > 0 || slots.permSlotsCount > 0) ? (
+                    <span className="px-1 py-0.2 rounded-full bg-slate-950 text-[#f1c40f] text-[9px] font-black shrink-0">
+                      {slots.tempSlotsCount + slots.permSlotsCount}
+                    </span>
+                  ) : null}
+                </a>
+              ) : (
+                <button
+                  onClick={() => handleOpenAddHoliday()}
+                  className="mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black transition shadow-sm cursor-pointer"
+                  title="Add holiday to calendar"
+                >
+                  <Plus className="mobile-locked-btn-icon stroke-[3]" />
+                  <span className="font-extrabold">+ Add Holiday</span>
+                  {!isAdmin && (slots.tempSlotsCount > 0 || slots.permSlotsCount > 0) ? (
+                    <span className="px-1 py-0.2 rounded-full bg-slate-950 text-[#f1c40f] text-[9px] font-black shrink-0">
+                      {slots.tempSlotsCount + slots.permSlotsCount}
+                    </span>
+                  ) : null}
+                </button>
+              )}
+
+              {!isApp ? (
+                <a
+                  href="/help"
+                  onClick={(e) => navigateToPage('/help', e)}
+                  className="mobile-locked-btn mobile-locked-btn-help relative flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                >
+                  <span className="text-[#f1c40f] shrink-0">💬</span>
+                  <span>Help</span>
+                  {isAdmin && pendingNotificationsCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center animate-pulse shadow-md border-2 border-[#0e2a3a]">
+                      {pendingNotificationsCount}
+                    </span>
+                  )}
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowCustomerCare(true)}
+                  className="mobile-locked-btn mobile-locked-btn-help relative flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                >
+                  <span className="text-[#f1c40f] shrink-0">💬</span>
+                  <span>Help</span>
+                  {isAdmin && pendingNotificationsCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center animate-pulse shadow-md border-2 border-[#0e2a3a]">
+                      {pendingNotificationsCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {!isApp ? (
+                <a
+                  href="/guide"
+                  onClick={(e) => navigateToPage('/guide', e)}
+                  className="mobile-locked-btn mobile-locked-btn-guide flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition"
+                  title="Learn about the 8 traditional market days"
+                >
+                  <BookOpen className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Guide</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowGuide(true)}
+                  className="mobile-locked-btn mobile-locked-btn-guide flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition"
+                  title="Learn about the 8 traditional market days"
+                >
+                  <BookOpen className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Guide</span>
+                </button>
+              )}
+
+              {!isApp ? (
+                <a
+                  href="/rules"
+                  onClick={(e) => navigateToPage('/rules', e)}
+                  className="mobile-locked-btn mobile-locked-btn-rules flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Jingmana / Rules before adding holidays"
+                >
+                  <Scale className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Rules</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowRules(true)}
+                  className="mobile-locked-btn mobile-locked-btn-rules flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Jingmana / Rules before adding holidays"
+                >
+                  <Scale className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Rules</span>
+                </button>
+              )}
+            </div>
+
+            {/* Mobile Button Row 2: Finder, Holidays, Articles, KHASI UNITED logo (Gold Profile), Print icon (fills full width proportionally, single row) */}
+            <div className="flex flex-nowrap items-center justify-start gap-1 min-[360px]:gap-1.5 w-full">
+              {!isApp ? (
+                <a
+                  href="/finder"
+                  onClick={(e) => navigateToPage('/finder', e)}
+                  className="mobile-locked-btn mobile-locked-btn-finder flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition"
+                  title="Find upcoming market dates"
+                >
+                  <Search className="mobile-locked-btn-icon text-[#0fb9a0]" />
+                  <span>Finder</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowFinder(true)}
+                  className="mobile-locked-btn mobile-locked-btn-finder flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition"
+                  title="Find upcoming market dates"
+                >
+                  <Search className="mobile-locked-btn-icon text-[#0fb9a0]" />
+                  <span>Finder</span>
+                </button>
+              )}
+
+              {!isApp ? (
+                <a
+                  href="/holidays"
+                  onClick={(e) => navigateToPage('/holidays', e)}
+                  className="mobile-locked-btn mobile-locked-btn-holidays flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="View Meghalaya state holidays and festivals"
+                >
+                  <Sparkles className="mobile-locked-btn-icon text-amber-300" />
+                  <span>Holidays</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowHolidays(true)}
+                  className="mobile-locked-btn mobile-locked-btn-holidays flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="View Meghalaya state holidays and festivals"
+                >
+                  <Sparkles className="mobile-locked-btn-icon text-amber-300" />
+                  <span>Holidays</span>
+                </button>
+              )}
+
+              {!isApp ? (
+                <a
+                  href="/articles"
+                  onClick={(e) => navigateToPage('/articles', e)}
+                  className="mobile-locked-btn mobile-locked-btn-articles flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Read 15 cultural articles of Khasi & Jaintia"
+                >
+                  <FileText className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Articles</span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => setShowArticles(true)}
+                  className="mobile-locked-btn mobile-locked-btn-articles flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
+                  title="Read 15 cultural articles of Khasi & Jaintia"
+                >
+                  <FileText className="mobile-locked-btn-icon text-[#f1c40f]" />
+                  <span>Articles</span>
+                </button>
+              )}
+
+              {/* KHASI UNITED / User Profile Gold Circle (slightly taller than button height) */}
+              {!currentUser ? (
+                <button
+                  onClick={loginWithGoogle}
+                  className="mobile-locked-profile-btn flex items-center justify-center p-0.5 rounded-full border-2 border-[#f1c40f] bg-white/10 hover:bg-[#f1c40f]/20 transition shadow-sm cursor-pointer"
+                  title="Sign in with Google"
+                  aria-label="Sign in with Google"
+                >
+                  <User className="w-[18px] h-[18px] min-[360px]:w-5 min-[360px]:h-5 text-[#f1c40f]" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowProfileMenu(prev => !prev)}
+                  className="mobile-locked-profile-btn relative flex items-center justify-center p-0.5 rounded-full border-2 border-[#f1c40f] bg-[#0e2a3a] hover:scale-105 hover:ring-2 hover:ring-[#f1c40f]/60 transition shadow-md cursor-pointer"
+                  title={`Signed in as ${currentUser.displayName || currentUser.email}. Tap to view profile.`}
+                >
+                  <div className="w-full h-full rounded-full overflow-hidden bg-slate-800 flex items-center justify-center text-[#f1c40f] font-bold text-xs shrink-0">
+                    {currentUser.photoURL ? (
+                      <img
+                        src={currentUser.photoURL}
+                        alt={currentUser.displayName || 'User Profile'}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span>
+                        {currentUser.displayName
+                          ? currentUser.displayName[0].toUpperCase()
+                          : currentUser.email
+                          ? currentUser.email[0].toUpperCase()
+                          : <User className="w-4 h-4" />}
+                      </span>
+                    )}
+                  </div>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 absolute bottom-0 right-0 border-2 border-[#0e2a3a]" />
+                </button>
+              )}
+
+              {/* Print Icon */}
+              <button
+                onClick={handlePrint}
+                className="mobile-locked-icon-btn flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition no-print cursor-pointer"
+                title="Print current month"
+                aria-label="Print current month"
+              >
+                <Printer className="mobile-locked-btn-icon" />
+              </button>
+            </div>
+          </div>
+
+          {/* DESKTOP HEADER (Unchanged layout for >= md / 768px) */}
+          <div className="hidden md:flex flex-wrap items-center justify-between gap-3">
             
             {/* Brand Zone */}
             {!isApp ? (
@@ -924,7 +1344,7 @@ export default function App() {
                       KHASI JAINTIA CALENDAR
                     </h1>
                   )}
-                  <div className="text-[11px] text-slate-300 font-medium">
+                  <div className="text-[11px] text-[#f1c40f] font-semibold mt-1">
                     By Ieij Iala Ka Jong
                   </div>
                 </div>
@@ -945,7 +1365,7 @@ export default function App() {
                   <h1 className="text-base md:text-xl font-extrabold tracking-tight font-display leading-tight">
                     KHASI JAINTIA CALENDAR
                   </h1>
-                  <div className="text-[11px] text-slate-300 font-medium">
+                  <div className="text-[11px] text-[#f1c40f] font-semibold mt-1">
                     By Ieij Iala Ka Jong
                   </div>
                 </div>
@@ -1179,163 +1599,6 @@ export default function App() {
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 absolute bottom-0 right-0 border-2 border-[#0e2a3a]" />
                   </button>
                 )}
-
-                {/* Profile Modal / Dialog - Centered in viewport */}
-                {showProfileMenu && currentUser && (
-                  <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="profile-menu-title"
-                  >
-                    <div
-                      className="fixed inset-0"
-                      onClick={() => setShowProfileMenu(false)}
-                    />
-                    <div className="relative w-full max-w-xs sm:max-w-sm rounded-3xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-5 z-10 text-white animate-in zoom-in-95 duration-200">
-                      <div className="flex items-center justify-between pb-3.5 border-b border-white/10 gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#f1c40f] bg-slate-800 shrink-0 flex items-center justify-center shadow-sm">
-                            {currentUser.photoURL ? (
-                              <img
-                                src={currentUser.photoURL}
-                                alt={currentUser.displayName || 'Profile'}
-                                className="w-full h-full object-cover"
-                                referrerPolicy="no-referrer"
-                              />
-                            ) : (
-                              <span className="text-lg font-black text-[#f1c40f]">
-                                {currentUser.displayName ? currentUser.displayName[0].toUpperCase() : 'U'}
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div id="profile-menu-title" className="font-bold text-sm text-white truncate">
-                              {currentUser.displayName || 'Khasi Calendar User'}
-                            </div>
-                            <div className="text-[11px] text-slate-300 break-all">
-                              {currentUser.email}
-                            </div>
-                            {isAdmin && (
-                              <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-[#f1c40f] text-slate-950 text-[10px] font-black uppercase tracking-wider">
-                                <ShieldCheck className="w-3 h-3" />
-                                <span>Admin</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Top close button to easily dismiss */}
-                        <button
-                          type="button"
-                          onClick={() => setShowProfileMenu(false)}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
-                          aria-label="Close"
-                          title="Close"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="pt-3.5 space-y-2">
-                        {isAdmin && (
-                          <button
-                            onClick={() => {
-                              setShowProfileMenu(false);
-                              setShowAdminManager(true);
-                            }}
-                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition cursor-pointer shadow-sm"
-                          >
-                            <ShieldCheck className="w-4 h-4" />
-                            <span>Admin Holiday Manager</span>
-                          </button>
-                        )}
-
-                        {!isApp ? (
-                          <a
-                            href="/help"
-                            onClick={(e) => navigateToPage('/help', e)}
-                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span>💬</span>
-                              <span>Help & WhatsApp Support</span>
-                            </div>
-                            {isAdmin && pendingNotificationsCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black animate-pulse shadow-xs">
-                                {pendingNotificationsCount} new
-                              </span>
-                            )}
-                          </a>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setShowProfileMenu(false);
-                              setShowCustomerCare(true);
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span>💬</span>
-                              <span>Help & WhatsApp Support</span>
-                            </div>
-                            {isAdmin && pendingNotificationsCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black animate-pulse shadow-xs">
-                                {pendingNotificationsCount} new
-                              </span>
-                            )}
-                          </button>
-                        )}
-
-                        {isAdmin && (
-                          <button
-                            onClick={() => {
-                              setShowProfileMenu(false);
-                              setShowBannerSettings(true);
-                            }}
-                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <span>🎨</span>
-                            <span>Banner Settings</span>
-                          </button>
-                        )}
-
-                        {!isApp ? (
-                          <a
-                            href="/privacy-policy"
-                            onClick={(e) => navigateToPage('/privacy-policy', e)}
-                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                            <span>Privacy Policy</span>
-                          </a>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setShowProfileMenu(false);
-                              setShowPrivacyPolicy(true);
-                            }}
-                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                            <span>Privacy Policy</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={async () => {
-                            setShowProfileMenu(false);
-                            await logout();
-                          }}
-                          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 text-xs font-bold transition cursor-pointer mt-1"
-                        >
-                          <LogOut className="w-4 h-4" />
-                          <span>Sign Out</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <button
@@ -1361,7 +1624,7 @@ export default function App() {
             </div>
 
             {/* Top-Right Corner: Bell Icon & Three-Line Bar Menu */}
-            <div className="flex items-center gap-1.5 order-2 lg:order-3 ml-auto lg:ml-0 shrink-0" ref={topRightMenuRef}>
+            <div className="flex items-center gap-1.5 order-2 lg:order-3 ml-auto lg:ml-0 shrink-0" ref={desktopTopRightMenuRef}>
               <button
                 type="button"
                 onClick={handleOpenBellModal}
@@ -1494,6 +1757,163 @@ export default function App() {
             </div>
 
           </div>
+
+          {/* Shared Profile Modal / Dialog - Centered in viewport */}
+          {showProfileMenu && currentUser && (
+            <div 
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="profile-menu-title"
+            >
+              <div
+                className="fixed inset-0"
+                onClick={() => setShowProfileMenu(false)}
+              />
+              <div className="relative w-full max-w-xs sm:max-w-sm rounded-3xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-5 z-10 text-white animate-in zoom-in-95 duration-200">
+                <div className="flex items-center justify-between pb-3.5 border-b border-white/10 gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#f1c40f] bg-slate-800 shrink-0 flex items-center justify-center shadow-sm">
+                      {currentUser.photoURL ? (
+                        <img
+                          src={currentUser.photoURL}
+                          alt={currentUser.displayName || 'Profile'}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className="text-lg font-black text-[#f1c40f]">
+                          {currentUser.displayName ? currentUser.displayName[0].toUpperCase() : 'U'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div id="profile-menu-title" className="font-bold text-sm text-white truncate">
+                        {currentUser.displayName || 'Khasi Calendar User'}
+                      </div>
+                      <div className="text-[11px] text-slate-300 break-all">
+                        {currentUser.email}
+                      </div>
+                      {isAdmin && (
+                        <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-[#f1c40f] text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                          <ShieldCheck className="w-3 h-3" />
+                          <span>Admin</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Top close button to easily dismiss */}
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                    aria-label="Close"
+                    title="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="pt-3.5 space-y-2">
+                  {isAdmin && (
+                    <button
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        setShowAdminManager(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition cursor-pointer shadow-sm"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Admin Holiday Manager</span>
+                    </button>
+                  )}
+
+                  {!isApp ? (
+                    <a
+                      href="/help"
+                      onClick={(e) => navigateToPage('/help', e)}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>💬</span>
+                        <span>Help & WhatsApp Support</span>
+                      </div>
+                      {isAdmin && pendingNotificationsCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black animate-pulse shadow-xs">
+                          {pendingNotificationsCount} new
+                        </span>
+                      )}
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        setShowCustomerCare(true);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>💬</span>
+                        <span>Help & WhatsApp Support</span>
+                      </div>
+                      {isAdmin && pendingNotificationsCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black animate-pulse shadow-xs">
+                          {pendingNotificationsCount} new
+                        </span>
+                      )}
+                    </button>
+                  )}
+
+                  {isAdmin && (
+                    <button
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        setShowBannerSettings(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <span>🎨</span>
+                      <span>Banner Settings</span>
+                    </button>
+                  )}
+
+                  {!isApp ? (
+                    <a
+                      href="/privacy-policy"
+                      onClick={(e) => navigateToPage('/privacy-policy', e)}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <span>Privacy Policy</span>
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        setShowPrivacyPolicy(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <span>Privacy Policy</span>
+                    </button>
+                  )}
+
+                  <button
+                    onClick={async () => {
+                      setShowProfileMenu(false);
+                      await logout();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 text-xs font-bold transition cursor-pointer mt-1"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </header>
 
         {/* Automatic Holiday Greeting Banner if today is a holiday */}

@@ -29,7 +29,8 @@ import {
   Bell,
   LayoutGrid,
   Lock,
-  CalendarClock
+  CalendarClock,
+  Info
 } from 'lucide-react';
 import { 
   KHASI_MONTHS, 
@@ -92,6 +93,7 @@ import { WidgetsModal } from './components/WidgetsModal';
 import { AdminNotificationModal } from './components/AdminNotificationModal';
 import { NotificationBellModal } from './components/NotificationBellModal';
 import { UpcomingFestivalsModal } from './components/UpcomingFestivalsModal';
+import { SourcesDisclaimerModal } from './components/SourcesDisclaimerModal';
 import {
   AdminNotificationItem,
   AutoNotificationSettings,
@@ -180,6 +182,7 @@ export default function App() {
   const [showTopRightMenu, setShowTopRightMenu] = useState<boolean>(false);
   const [showWidgetsModal, setShowWidgetsModal] = useState<boolean>(false);
   const [showUpcomingFestivalsModal, setShowUpcomingFestivalsModal] = useState<boolean>(false);
+  const [showSourcesDisclaimerModal, setShowSourcesDisclaimerModal] = useState<boolean>(false);
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
@@ -1069,6 +1072,35 @@ export default function App() {
                         </button>
                       )}
 
+                      {/* Sources & Disclaimer - Full website page in Chrome, popup only in installed app */}
+                      {!isApp ? (
+                        <a
+                          href="/sources-disclaimer"
+                          role="menuitem"
+                          onClick={(e) => {
+                            setShowTopRightMenu(false);
+                            navigateToPage('/sources-disclaimer', e);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                        >
+                          <Info className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          <span>Sources &amp; Disclaimer</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowTopRightMenu(false);
+                            setShowSourcesDisclaimerModal(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                        >
+                          <Info className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                          <span>Sources &amp; Disclaimer</span>
+                        </button>
+                      )}
+
                       {isAdmin && (
                         <button
                           type="button"
@@ -1737,6 +1769,35 @@ export default function App() {
                       </button>
                     )}
 
+                    {/* Sources & Disclaimer - Full website page in Chrome, popup only in installed app */}
+                    {!isApp ? (
+                      <a
+                        href="/sources-disclaimer"
+                        role="menuitem"
+                        onClick={(e) => {
+                          setShowTopRightMenu(false);
+                          navigateToPage('/sources-disclaimer', e);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                      >
+                        <Info className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Sources &amp; Disclaimer</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowTopRightMenu(false);
+                          setShowSourcesDisclaimerModal(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                      >
+                        <Info className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Sources &amp; Disclaimer</span>
+                      </button>
+                    )}
+
                     {isAdmin && (
                       <button
                         type="button"
@@ -2170,6 +2231,13 @@ export default function App() {
                   }}
                   customHolidays={calendarHolidays}
                   deletedHolidayKeys={deletedHolidayKeys}
+                />
+              )}
+
+              {activeWebsiteRoute === '/sources-disclaimer' && (
+                <SourcesDisclaimerModal
+                  asPage
+                  onClose={() => navigateToPage('/')}
                 />
               )}
             </WebsitePageLayout>
@@ -2900,6 +2968,13 @@ export default function App() {
           }}
           customHolidays={calendarHolidays}
           deletedHolidayKeys={deletedHolidayKeys}
+        />
+      )}
+
+      {/* Sources & Disclaimer Popup - Only works inside installed app, Chrome uses full website page */}
+      {showSourcesDisclaimerModal && isApp && (
+        <SourcesDisclaimerModal
+          onClose={() => setShowSourcesDisclaimerModal(false)}
         />
       )}
 

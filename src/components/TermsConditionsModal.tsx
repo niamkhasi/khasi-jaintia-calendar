@@ -65,7 +65,7 @@ export const TermsConditionsModal: React.FC<TermsConditionsModalProps> = ({ onCl
               </h3>
             </div>
             <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
-              Khasi Jaintia Calendar is a free information website made for the people of Meghalaya. We provide calendar dates, government holidays, Khasi, Jaintia and Garo festival dates, and festival information.
+              Khasi Jaintia Calendar is a free information website made for the people of Meghalaya. We provide calendar dates, public holidays, Khasi, Jaintia and Garo festival dates, and festival information.
             </p>
           </div>
 
@@ -78,10 +78,10 @@ export const TermsConditionsModal: React.FC<TermsConditionsModalProps> = ({ onCl
               </h3>
             </div>
             <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
-              We try our best to give correct dates for holidays and festivals. However, festival dates can change as per official government notification or traditional leaders.
+              We try our best to give correct dates for holidays and festivals. However, festival dates can change as per official notification or traditional leaders.
             </p>
             <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">
-              We are not responsible if a date changes. Please always check with the official Meghalaya Government holiday list or your local Dorbar for final confirmation.
+              We are not responsible if a date changes. Please always check with the official Meghalaya public holidays list or your local Dorbar for final confirmation.
             </p>
           </div>
 

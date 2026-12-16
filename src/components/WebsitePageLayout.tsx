@@ -14,7 +14,8 @@ export type WebsitePageRoute =
   | '/terms'
   | '/contact'
   | '/add-widget'
-  | '/upcoming-festivals';
+  | '/upcoming-festivals'
+  | '/sources-disclaimer';
 
 export interface WebsitePageMeta {
   title: string;
@@ -81,7 +82,7 @@ export const WEBSITE_PAGE_META: Record<WebsitePageRoute, WebsitePageMeta> = {
     title: 'Terms & Conditions | Khasi Jaintia Calendar',
     heading: 'Terms and Conditions — Khasi Jaintia Calendar',
     intro:
-      'These Terms and Conditions govern your access to and use of the Khasi Jaintia Calendar website and mobile application, including all calendar data, festival descriptions, market guides, and cultural articles. Our service is provided free of charge for the people of Meghalaya and supported by advertising partners such as Google AdSense. While we work carefully to provide accurate Meghalaya government holiday dates and traditional festival schedules, official notifications from government authorities or local dorbars always remain final. Please review all sections below before using the site or submitting content.',
+      'These Terms and Conditions govern your access to and use of the Khasi Jaintia Calendar website and mobile application, including all calendar data, festival descriptions, market guides, and cultural articles. Our service is provided free of charge for the people of Meghalaya and supported by advertising partners such as Google AdSense. While we work carefully to provide accurate Meghalaya public holidays dates and traditional festival schedules, official notifications from public authorities or local dorbars always remain final. Please review all sections below before using the site or submitting content.',
   },
   '/contact': {
     title: 'Contact Us | Khasi Jaintia Calendar',
@@ -100,6 +101,12 @@ export const WEBSITE_PAGE_META: Record<WebsitePageRoute, WebsitePageMeta> = {
     heading: 'Upcoming Festivals — Khasi Jaintia Calendar',
     intro:
       'Discover the very next festival and public holiday coming up on the Khasi Jaintia Calendar with full cultural descriptions, Khasi month names, and Sngi Ïew market day details. This automatic schedule reads directly from the calendar’s festivals and holidays directory for both the current year and next year. Once each festival date finishes, the next upcoming festival moves into the spotlight automatically without needing any manual updates. Tap any festival card below to jump straight to its date on the calendar.',
+  },
+  '/sources-disclaimer': {
+    title: 'Sources & Disclaimer | Khasi Jaintia Calendar',
+    heading: 'Sources & Disclaimer — Khasi Jaintia Calendar',
+    intro:
+      'Read our official disclaimer and public information sources for the Khasi Jaintia Calendar (KJ Calendar). KJ Calendar is an independent community calendar website and app built to share traditional Khasi & Jaiñtia market cycles, cultural festivals, and public holidays reference dates for Meghalaya.',
   },
 };
 

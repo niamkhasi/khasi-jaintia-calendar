@@ -1,1 +1,8 @@
-0F:9A:D8:B9:95:BB:D3:56:3A:B4:19:FB:24:8A:AF:60:3E:BC:1D:A6:C1:8E:83:A1:9F:6D:5C:AF:EC:DA:59:C5
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.khasijaintiacalendar.koi",
+    "sha256_cert_fingerprints": ["0F:9A:D8:B9:95:BB:D3:56:3A:B4:19:FB:24:8A:AF:60:3E:BC:1D:A6:C1:8E:83:A1:9F:6D:5C:AF:EC:DA:59:C5"]
+  }
+}]

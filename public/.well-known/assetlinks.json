@@ -1,8 +1,11 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "com.khasijaintiacalendar.koi",
-    "sha256_cert_fingerprints": ["0F:9A:D8:B9:95:BB:D3:56:3A:B4:19:FB:24:8A:AF:60:3E:BC:1D:A6:C1:8E:83:A1:9F:6D:5C:AF:EC:DA:59:C5"]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.khasijaintiacalendar.koi",
+      "sha256_cert_fingerprints":
+        ["A3:1D:00:63:29:FF:67:B6:FE:9B:E9:22:20:AC:EB:4C:78:3C:0E:B8:50:C4:1A:97:09:9C:8B:D9:F4:35:1B:F2"]
+    }
   }
-}]
+]

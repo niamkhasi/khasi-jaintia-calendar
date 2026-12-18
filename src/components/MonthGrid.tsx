@@ -17,7 +17,6 @@ interface MonthGridProps {
   darkMode?: boolean;
   themeGradient?: string | null;
   themeAccentHex?: string;
-  selectedDate?: { year: number; month: number; day: number } | null;
 }
 
 export const MonthGrid: React.FC<MonthGridProps> = ({
@@ -35,7 +34,6 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
   darkMode = false,
   themeGradient = null,
   themeAccentHex = '#0e2a3a',
-  selectedDate = null,
 }) => {
   const firstDayOfMonth = new Date(year, month, 1);
   const lastDayOfMonth = new Date(year, month + 1, 0);
@@ -116,11 +114,6 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
         const cycle = getCycleForDate(year, month, day);
         const cycleIdx = getCycleIndex(year, month, day);
         const isTodayDay = isRealToday(year, month, day);
-        const isSelectedDay =
-          selectedDate !== null &&
-          selectedDate.year === year &&
-          selectedDate.month === month &&
-          selectedDate.day === day;
         const holidays = getHolidaysForDate(year, month, day, customHolidays, deletedHolidayKeys);
         const hasHoliday = holidays.length > 0;
         const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -134,7 +127,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
         const dayOfWeek = (startDayOffset + i) % 7;
         const isSunday = dayOfWeek === 6;
 
-        const useGradientOnCircle = Boolean(themeGradient) && (isTodayDay || isSelectedDay);
+        const useGradientOnCircle = Boolean(themeGradient) && isTodayDay;
 
         return (
           <div
@@ -151,8 +144,6 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
                 ? `${darkMode ? 'bg-slate-800/95' : 'bg-amber-50/95'} z-10 ${
                     todayPulsing ? 'scale-105 shadow-xl animate-bounce z-20' : 'shadow-xs'
                   }`
-                : isSelectedDay && themeGradient
-                ? `${darkMode ? 'bg-slate-800/80' : 'bg-slate-100/85'} z-10 shadow-xs`
                 : isHighlighted
                 ? `${
                     darkMode
@@ -217,10 +208,6 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
                   ? 'text-white border-2 border-white/85 shadow-md'
                   : isTodayDay
                   ? 'bg-[#0e2a3a] text-[#f1c40f] border-2 border-[#f1c40f] shadow-md'
-                  : isSelectedDay
-                  ? darkMode
-                    ? 'bg-slate-700 text-[#f1c40f] border-2 border-[#f1c40f] shadow-sm'
-                    : 'bg-[#0e2a3a] text-white border-2 border-[#f1c40f] shadow-sm'
                   : isSunday
                   ? darkMode
                     ? 'border border-rose-500/70 text-rose-300 bg-rose-950/50'

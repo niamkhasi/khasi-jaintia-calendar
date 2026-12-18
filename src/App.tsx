@@ -196,7 +196,6 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
   const [darkMode, setDarkMode] = useState<boolean>(() => getDarkModePreference());
   const [themeId, setThemeId] = useState<ThemeId>(() => getThemeIdPreference());
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState<{ year: number; month: number; day: number } | null>(null);
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
@@ -267,6 +266,7 @@ export default function App() {
     }
 
     const handlePopState = () => {
+      setSelectedDayInfo(null);
       setCurrentPath(normalizeWebsitePath(window.location.pathname));
     };
     window.addEventListener('popstate', handlePopState);
@@ -713,7 +713,6 @@ export default function App() {
     if (y > 2100) y = 2100;
 
     setSelectedDayInfo(null);
-    setSelectedCalendarDay({ year: y, month: m, day: today.getDate() });
     setTodayPulsing(true);
 
     if (y !== currentYear || m !== currentMonth) {
@@ -738,7 +737,6 @@ export default function App() {
     if (isDragging || transitionState) {
       return;
     }
-    setSelectedCalendarDay({ year: y, month: m, day: d });
     setSelectedDayInfo({ year: y, month: m, day: d });
   };
 
@@ -758,7 +756,6 @@ export default function App() {
     const newM = current.getMonth();
     const newD = current.getDate();
 
-    setSelectedCalendarDay({ year: newY, month: newM, day: newD });
     setSelectedDayInfo({
       year: newY,
       month: newM,
@@ -2607,7 +2604,6 @@ export default function App() {
                 darkMode={darkMode}
                 themeGradient={hasCustomTheme ? activeTheme.gradient : null}
                 themeAccentHex={activeTheme.accentHex}
-                selectedDate={selectedCalendarDay}
               />
             </div>
 
@@ -2642,7 +2638,6 @@ export default function App() {
                   darkMode={darkMode}
                   themeGradient={hasCustomTheme ? activeTheme.gradient : null}
                   themeAccentHex={activeTheme.accentHex}
-                  selectedDate={selectedCalendarDay}
                 />
               </div>
             )}

@@ -484,21 +484,7 @@ export default function App() {
       console.warn('App start purchase restore check:', err);
     });
 
-    // Automatic greeting if today is a holiday! (skip automatic popup overlay on browser sub-pages)
-    const landedOnWebsiteSubPage = !detectIsApp() && isWebsiteSubPageRoute(window.location.pathname);
-    if (holidayToday && !landedOnWebsiteSubPage) {
-      const wishKey = `kj_holiday_greeted_${y}_${m}_${today.getDate()}`;
-      if (!sessionStorage.getItem(wishKey)) {
-        // Trigger automatic holiday wish greeting
-        setTimeout(() => {
-          setActiveWishHoliday({
-            holiday: holidayToday,
-            year: y
-          });
-        }, 1200);
-        sessionStorage.setItem(wishKey, 'true');
-      }
-    }
+    // On holiday days, HolidayWishBanner stays shown at top of calendar without auto-opening the wish popup on launch
   }, []);
 
   // Scroll active year button into view
@@ -1162,7 +1148,7 @@ export default function App() {
                   href="/help"
                   onClick={(e) => navigateToPage('/help', e)}
                   className="mobile-locked-btn mobile-locked-btn-help relative flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
-                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                  title="Customer Care: WhatsApp (+919366360357) & Email (muniphawa@gmail.com)"
                 >
                   <span className="text-[#f1c40f] shrink-0">💬</span>
                   <span>Help</span>
@@ -1176,7 +1162,7 @@ export default function App() {
                 <button
                   onClick={() => setShowCustomerCare(true)}
                   className="mobile-locked-btn mobile-locked-btn-help relative flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold transition cursor-pointer"
-                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                  title="Customer Care: WhatsApp (+919366360357) & Email (muniphawa@gmail.com)"
                 >
                   <span className="text-[#f1c40f] shrink-0">💬</span>
                   <span>Help</span>
@@ -1448,7 +1434,7 @@ export default function App() {
                   href="/help"
                   onClick={(e) => navigateToPage('/help', e)}
                   className="relative flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer"
-                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                  title="Customer Care: WhatsApp (+919366360357) & Email (muniphawa@gmail.com)"
                 >
                   <span className="text-[#f1c40f]">💬</span>
                   <span className="hidden sm:inline">Help & Complaint</span>
@@ -1463,7 +1449,7 @@ export default function App() {
                 <button
                   onClick={() => setShowCustomerCare(true)}
                   className="relative flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer"
-                  title="Customer Care: WhatsApp (+917005893341) & Email (muniphawa@gmail.com)"
+                  title="Customer Care: WhatsApp (+919366360357) & Email (muniphawa@gmail.com)"
                 >
                   <span className="text-[#f1c40f]">💬</span>
                   <span className="hidden sm:inline">Help & Complaint</span>
@@ -2826,7 +2812,7 @@ export default function App() {
         />
       )}
 
-      {/* Customer Care: WhatsApp Support (+917005893341), Email, & Report Bad Holiday */}
+      {/* Customer Care: WhatsApp Support (+919366360357), Email, & Report Bad Holiday */}
       {showCustomerCare && (
         <CustomerCareModal
           onClose={() => setShowCustomerCare(false)}

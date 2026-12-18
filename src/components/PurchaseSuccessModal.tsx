@@ -19,7 +19,7 @@ export const PurchaseSuccessModal: React.FC<PurchaseSuccessModalProps> = ({
   const [copied, setCopied] = useState(false);
 
   const whatsappText = `Hi, help needed. Email:${userEmail || 'Customer'} Order:${purchase.orderId}`;
-  const whatsappUrl = `https://wa.me/917005893341?text=${encodeURIComponent(whatsappText)}`;
+  const whatsappUrl = `https://wa.me/919366360357?text=${encodeURIComponent(whatsappText)}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(purchase.orderId);

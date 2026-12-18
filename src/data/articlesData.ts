@@ -831,7 +831,7 @@ It is our sacred annual spring thanksgiving dance, where our people thank God Al
 
 Shad Suk Mynsiem is celebrated every year during the sweet spring season in the month of April, usually over three days.
 
-The main, grand celebration takes place at the historic Weiking Ground (Madin Weiking) in Jaiaw, Shillong, organized by Seng Khasi Seng Kmie.
+The main, grand celebration takes place at the historic Weiking Ground (Madan Weiking) in Jaiaw, Shillong, organized by Seng Khasi Seng Kmie.
 
 Similar dances are also performed in various localities, villages, and raids across the Khasi Hills.
 

@@ -22,7 +22,7 @@ import { useOnlineStatus } from './useOnlineStatus';
 import { FIXED_HOLIDAYS, ALL_2026_TEMPLATES, getFixedOverrideId, getHolidaysForYear } from '../data/khasiCalendarData';
 
 export const ADMIN_EMAILS = ['muniphawa@gmail.com', 'niamkhasi@gmail.com'];
-export const SUPPORT_PHONE = '+917005893341';
+export const SUPPORT_PHONE = '+919366360357';
 export const SUPPORT_EMAIL = 'muniphawa@gmail.com';
 
 const ALL_HOLIDAYS_COLLECTION = 'all_holidays';

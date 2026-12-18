@@ -178,7 +178,7 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
 
   // 1. WhatsApp Intent Link
   const whatsappText = `Hi, help needed. Email:${userEmail || 'Not signed in'} Order:${lastOrderId || 'N/A'}`;
-  const whatsappUrl = `https://wa.me/917005893341?text=${encodeURIComponent(whatsappText)}`;
+  const whatsappUrl = `https://wa.me/919366360357?text=${encodeURIComponent(whatsappText)}`;
 
   // 2. Email Us Mailto Link
   const emailSubject = 'Complaint - Calendar App';
@@ -603,7 +603,7 @@ export const CustomerCareModal: React.FC<CustomerCareModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-emerald-900/80 mt-1 leading-relaxed">
-                Connect directly with admin support on WhatsApp (+917005893341). Your User Email and Order ID are pre-filled automatically.
+                Connect directly with admin support on WhatsApp (+919366360357). Your User Email and Order ID are pre-filled automatically.
               </p>
             </div>
           </a>

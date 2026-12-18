@@ -189,4 +189,37 @@ a:active,
               box-shadow 0.08s ease-out !important;
 }
 
+/* ==========================================================================
+   Dark Mode & Gradient Theme Helpers (Activated only when user enables Dark Mode)
+   ========================================================================== */
+.kj-gradient-text {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
 
+.kj-dark {
+  color-scheme: dark;
+}
+
+.kj-dark .kj-surface-primary {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #1e293b !important;
+}
+
+.kj-dark .kj-surface-secondary {
+  background-color: #111827 !important;
+  color: #e2e8f0 !important;
+  border-color: #1e293b !important;
+}
+
+.kj-dark .kj-input-control {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+.kj-dark .kj-input-control option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}

@@ -30,7 +30,8 @@ import {
   LayoutGrid,
   Lock,
   CalendarClock,
-  Info
+  Info,
+  Settings
 } from 'lucide-react';
 import { 
   KHASI_MONTHS, 
@@ -94,6 +95,15 @@ import { AdminNotificationModal } from './components/AdminNotificationModal';
 import { NotificationBellModal } from './components/NotificationBellModal';
 import { UpcomingFestivalsModal } from './components/UpcomingFestivalsModal';
 import { SourcesDisclaimerModal } from './components/SourcesDisclaimerModal';
+import { SettingsModal } from './components/SettingsModal';
+import {
+  ThemeId,
+  getDarkModePreference,
+  getThemeIdPreference,
+  getThemePreset,
+  saveDarkModePreference,
+  saveThemeIdPreference,
+} from './services/themeService';
 import {
   AdminNotificationItem,
   AutoNotificationSettings,
@@ -183,6 +193,10 @@ export default function App() {
   const [showWidgetsModal, setShowWidgetsModal] = useState<boolean>(false);
   const [showUpcomingFestivalsModal, setShowUpcomingFestivalsModal] = useState<boolean>(false);
   const [showSourcesDisclaimerModal, setShowSourcesDisclaimerModal] = useState<boolean>(false);
+  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => getDarkModePreference());
+  const [themeId, setThemeId] = useState<ThemeId>(() => getThemeIdPreference());
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState<{ year: number; month: number; day: number } | null>(null);
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
@@ -699,6 +713,7 @@ export default function App() {
     if (y > 2100) y = 2100;
 
     setSelectedDayInfo(null);
+    setSelectedCalendarDay({ year: y, month: m, day: today.getDate() });
     setTodayPulsing(true);
 
     if (y !== currentYear || m !== currentMonth) {
@@ -723,6 +738,7 @@ export default function App() {
     if (isDragging || transitionState) {
       return;
     }
+    setSelectedCalendarDay({ year: y, month: m, day: d });
     setSelectedDayInfo({ year: y, month: m, day: d });
   };
 
@@ -742,6 +758,7 @@ export default function App() {
     const newM = current.getMonth();
     const newD = current.getDate();
 
+    setSelectedCalendarDay({ year: newY, month: newM, day: newD });
     setSelectedDayInfo({
       year: newY,
       month: newM,
@@ -846,8 +863,18 @@ export default function App() {
     adjacentTransition = `transform 260ms ${springEasing}, opacity 260ms ease-out`;
   }
 
+  const activeTheme = getThemePreset(themeId);
+  const hasCustomTheme = themeId !== 'default';
+  const themeGradientStyle = hasCustomTheme
+    ? { background: activeTheme.gradient, textShadow: '0 1px 2px rgba(0, 0, 0, 0.28)' }
+    : undefined;
+
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-between selection:bg-[#f1c40f] selection:text-slate-900">
+    <div
+      className={`min-h-screen flex flex-col justify-between selection:bg-[#f1c40f] selection:text-slate-900 ${
+        darkMode ? 'kj-dark bg-slate-950 text-slate-100' : 'bg-slate-100'
+      }`}
+    >
       
       {/* Splash Screen */}
       {showSplash && <Splash onDismiss={handleDismissSplash} />}
@@ -861,7 +888,11 @@ export default function App() {
       />
 
       {/* Main App Container */}
-      <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col bg-white shadow-xl min-h-screen print:min-h-0 print:shadow-none print:w-full print:max-w-full print:m-0 print:p-0">
+      <div
+        className={`w-full max-w-5xl mx-auto flex-1 flex flex-col shadow-xl min-h-screen print:min-h-0 print:shadow-none print:w-full print:max-w-full print:m-0 print:p-0 print:bg-white ${
+          darkMode ? 'bg-slate-900 text-slate-100' : 'bg-white'
+        }`}
+      >
         
         {/* PRINT-ONLY HEADER: Logo on top, 3 heading lines, Month heading */}
         <div className="hidden print:flex flex-col items-center justify-center text-center pt-2 pb-2 border-b-2 border-slate-900 mb-2 w-full">
@@ -887,7 +918,10 @@ export default function App() {
         </div>
 
         {/* Top Header */}
-        <header className="bg-[#0e2a3a] text-white px-2.5 py-2.5 sm:px-3 sm:py-3 md:p-4 sticky top-0 z-30 shadow-md no-print">
+        <header
+          className="bg-[#0e2a3a] text-white px-2.5 py-2.5 sm:px-3 sm:py-3 md:p-4 sticky top-0 z-30 shadow-md no-print"
+          style={themeGradientStyle}
+        >
 
           {/* MOBILE-ONLY LOCKED HEADER (Fills full screen width; scales proportionally on small & big phones) */}
           <div className="md:hidden mobile-locked-header flex flex-col gap-2">
@@ -910,13 +944,13 @@ export default function App() {
                     />
                   </div>
                   <div className="min-w-0 text-left">
-                    <div className="mobile-locked-eyebrow font-semibold text-[#f1c40f] tracking-wide uppercase whitespace-nowrap truncate">
+                    <div className={`mobile-locked-eyebrow font-semibold tracking-wide uppercase whitespace-nowrap truncate ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                       {currentYear} • KHASI JAINTIA CALENDAR
                     </div>
                     <div className="mobile-locked-title font-extrabold tracking-tight font-display text-white whitespace-nowrap truncate">
                       KHASI JAINTIA CALENDAR
                     </div>
-                    <div className="mobile-locked-subtitle text-[#f1c40f] font-semibold mt-1 whitespace-nowrap truncate">
+                    <div className={`mobile-locked-subtitle font-semibold mt-1 whitespace-nowrap truncate ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                       By Ieij Iala Ka Jong
                     </div>
                   </div>
@@ -931,13 +965,13 @@ export default function App() {
                     />
                   </div>
                   <div className="min-w-0 text-left">
-                    <div className="mobile-locked-eyebrow font-semibold text-[#f1c40f] tracking-wide uppercase whitespace-nowrap truncate">
+                    <div className={`mobile-locked-eyebrow font-semibold tracking-wide uppercase whitespace-nowrap truncate ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                       {currentYear} • KHASI JAINTIA CALENDAR
                     </div>
                     <div className="mobile-locked-title font-extrabold tracking-tight font-display text-white whitespace-nowrap truncate">
                       KHASI JAINTIA CALENDAR
                     </div>
-                    <div className="mobile-locked-subtitle text-[#f1c40f] font-semibold mt-1 whitespace-nowrap truncate">
+                    <div className={`mobile-locked-subtitle font-semibold mt-1 whitespace-nowrap truncate ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                       By Ieij Iala Ka Jong
                     </div>
                   </div>
@@ -977,6 +1011,7 @@ export default function App() {
                     <div
                       role="menu"
                       className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
+                      style={themeGradientStyle}
                     >
                       {/* Upcoming Festivals - Available to all users */}
                       {!isApp ? (
@@ -1087,6 +1122,20 @@ export default function App() {
                         </button>
                       )}
 
+                      {/* Settings - Dark Mode & Gradient Theme Colour (Saved on this device only) */}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowTopRightMenu(false);
+                          setShowSettingsModal(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                      >
+                        <Settings className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                        <span>Settings</span>
+                      </button>
+
                       {isAdmin && (
                         <button
                           type="button"
@@ -1116,7 +1165,12 @@ export default function App() {
                     setAddHolidayPreselectedDate(undefined);
                     navigateToPage('/add-holiday', e);
                   }}
-                  className="mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black transition shadow-sm cursor-pointer"
+                  className={`mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg font-black transition shadow-sm cursor-pointer ${
+                    hasCustomTheme
+                      ? 'text-white border border-white/45'
+                      : 'bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950'
+                  }`}
+                  style={themeGradientStyle}
                   title="Add holiday to calendar"
                 >
                   <Plus className="mobile-locked-btn-icon stroke-[3]" />
@@ -1130,7 +1184,12 @@ export default function App() {
               ) : (
                 <button
                   onClick={() => handleOpenAddHoliday()}
-                  className="mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black transition shadow-sm cursor-pointer"
+                  className={`mobile-locked-btn mobile-locked-btn-primary flex items-center justify-center rounded-lg font-black transition shadow-sm cursor-pointer ${
+                    hasCustomTheme
+                      ? 'text-white border border-white/45'
+                      : 'bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950'
+                  }`}
+                  style={themeGradientStyle}
                   title="Add holiday to calendar"
                 >
                   <Plus className="mobile-locked-btn-icon stroke-[3]" />
@@ -1350,7 +1409,7 @@ export default function App() {
                   />
                 </div>
                 <div>
-                  <div className="text-[11px] md:text-xs font-semibold text-[#f1c40f] tracking-wide uppercase">
+                  <div className={`text-[11px] md:text-xs font-semibold tracking-wide uppercase ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                     {currentYear} • KHASI JAINTIA CALENDAR
                   </div>
                   {activeWebsiteRoute ? (
@@ -1362,7 +1421,7 @@ export default function App() {
                       KHASI JAINTIA CALENDAR
                     </h1>
                   )}
-                  <div className="text-[11px] text-[#f1c40f] font-semibold mt-1">
+                  <div className={`text-[11px] font-semibold mt-1 ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                     By Ieij Iala Ka Jong
                   </div>
                 </div>
@@ -1377,13 +1436,13 @@ export default function App() {
                   />
                 </div>
                 <div>
-                  <div className="text-[11px] md:text-xs font-semibold text-[#f1c40f] tracking-wide uppercase">
+                  <div className={`text-[11px] md:text-xs font-semibold tracking-wide uppercase ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                     {currentYear} • KHASI JAINTIA CALENDAR
                   </div>
                   <h1 className="text-base md:text-xl font-extrabold tracking-tight font-display leading-tight">
                     KHASI JAINTIA CALENDAR
                   </h1>
-                  <div className="text-[11px] text-[#f1c40f] font-semibold mt-1">
+                  <div className={`text-[11px] font-semibold mt-1 ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
                     By Ieij Iala Ka Jong
                   </div>
                 </div>
@@ -1401,7 +1460,12 @@ export default function App() {
                     setAddHolidayPreselectedDate(undefined);
                     navigateToPage('/add-holiday', e);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition shadow-sm cursor-pointer"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition shadow-sm cursor-pointer ${
+                    hasCustomTheme
+                      ? 'text-white border border-white/45'
+                      : 'bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950'
+                  }`}
+                  style={themeGradientStyle}
                   title="Add holiday to calendar"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
@@ -1415,7 +1479,12 @@ export default function App() {
               ) : (
                 <button
                   onClick={() => handleOpenAddHoliday()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition shadow-sm cursor-pointer"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition shadow-sm cursor-pointer ${
+                    hasCustomTheme
+                      ? 'text-white border border-white/45'
+                      : 'bg-linear-to-r from-[#f1c40f] to-amber-400 hover:from-amber-400 hover:to-amber-500 text-slate-950'
+                  }`}
+                  style={themeGradientStyle}
                   title="Add holiday to calendar"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
@@ -1630,7 +1699,12 @@ export default function App() {
               {holidayToday && (
                 <button
                   onClick={() => setActiveWishHoliday({ holiday: holidayToday, year: todayNow.getFullYear() })}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#f1c40f] text-slate-950 text-xs font-black animate-pulse shadow-md transition hover:bg-amber-300"
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black animate-pulse shadow-md transition ${
+                    hasCustomTheme
+                      ? 'text-white border border-white/50'
+                      : 'bg-[#f1c40f] text-slate-950 hover:bg-amber-300'
+                  }`}
+                  style={themeGradientStyle}
                   title="View today's holiday greetings!"
                 >
                   <Sparkles className="w-3.5 h-3.5 fill-current" />
@@ -1674,6 +1748,7 @@ export default function App() {
                   <div
                     role="menu"
                     className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#0e2a3a] border-2 border-[#f1c40f] shadow-2xl p-1.5 z-50 text-white animate-in fade-in zoom-in-95 duration-150"
+                    style={themeGradientStyle}
                   >
                     {/* Upcoming Festivals - Available to all users */}
                     {!isApp ? (
@@ -1783,6 +1858,20 @@ export default function App() {
                         <span>Sources &amp; Disclaimer</span>
                       </button>
                     )}
+
+                    {/* Settings - Dark Mode & Gradient Theme Colour (Saved on this device only) */}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowTopRightMenu(false);
+                        setShowSettingsModal(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/15 text-left text-xs font-bold text-white transition cursor-pointer mt-0.5"
+                    >
+                      <Settings className="w-4 h-4 text-[#f1c40f] shrink-0" />
+                      <span>Settings</span>
+                    </button>
 
                     {isAdmin && (
                       <button
@@ -2233,32 +2322,50 @@ export default function App() {
         {/* Year Row (2025 to 2100) */}
         <div
           ref={yearRowRef}
-          className="flex items-center gap-2 overflow-x-auto p-2.5 bg-white border-b border-slate-200 no-scrollbar select-none no-print"
+          className={`flex items-center gap-2 overflow-x-auto p-2.5 border-b no-scrollbar select-none no-print ${
+            darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}
         >
-          {Array.from({ length: 76 }, (_, i) => 2025 + i).map(year => (
-            <button
-              key={year}
-              data-year={year}
-              onClick={() => setCurrentYear(year)}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-full border transition whitespace-nowrap tabular-nums ${
-                currentYear === year
-                  ? 'bg-[#0e2a3a] text-white border-[#0e2a3a] shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              {year}
-            </button>
-          ))}
+          {Array.from({ length: 76 }, (_, i) => 2025 + i).map(year => {
+            const isActiveYear = currentYear === year;
+            return (
+              <button
+                key={year}
+                data-year={year}
+                onClick={() => setCurrentYear(year)}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-full border transition whitespace-nowrap tabular-nums cursor-pointer ${
+                  isActiveYear
+                    ? hasCustomTheme
+                      ? 'text-white border-transparent shadow-sm'
+                      : 'bg-[#0e2a3a] text-white border-[#0e2a3a] shadow-xs'
+                    : darkMode
+                    ? 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+                style={isActiveYear && hasCustomTheme ? themeGradientStyle : undefined}
+              >
+                {year}
+              </button>
+            );
+          })}
         </div>
 
         {/* Month Navigation & Controls */}
-        <div className="p-3 md:p-4 bg-white border-b border-slate-200 space-y-3 no-print">
+        <div
+          className={`p-3 md:p-4 border-b space-y-3 no-print ${
+            darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}
+        >
           
           {/* Month Navigation Row in single line without covering arrows */}
           <div className="flex items-center gap-1.5 sm:gap-2 w-full">
             <button
               onClick={() => triggerSmoothMonthChange(-1)}
-              className="p-2 sm:p-2.5 rounded-lg sm:rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition shrink-0 shadow-xs flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 cursor-pointer"
+              className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border transition shrink-0 shadow-xs flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 cursor-pointer ${
+                darkMode
+                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100'
+                  : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
+              }`}
               title="Previous month (or slide right)"
               aria-label="Previous month"
             >
@@ -2268,7 +2375,11 @@ export default function App() {
             <select
               value={currentMonth}
               onChange={e => handleDropdownMonthChange(Number(e.target.value))}
-              className="flex-1 min-w-0 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl border border-slate-300 bg-white text-slate-800 truncate focus:outline-hidden focus:ring-2 focus:ring-[#0e2a3a]"
+              className={`flex-1 min-w-0 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-lg sm:rounded-xl border truncate focus:outline-hidden focus:ring-2 ${
+                darkMode
+                  ? 'kj-input-control border-slate-700 bg-slate-800 text-slate-100 focus:ring-amber-400'
+                  : 'border-slate-300 bg-white text-slate-800 focus:ring-[#0e2a3a]'
+              }`}
             >
               {ENG_MONTHS.map((eng, idx) => (
                 <option key={idx} value={idx}>
@@ -2279,7 +2390,11 @@ export default function App() {
 
             <button
               onClick={() => triggerSmoothMonthChange(1)}
-              className="p-2 sm:p-2.5 rounded-lg sm:rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition shrink-0 shadow-xs flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 cursor-pointer"
+              className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl border transition shrink-0 shadow-xs flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 cursor-pointer ${
+                darkMode
+                  ? 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100'
+                  : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
+              }`}
               title="Next month (or slide left)"
               aria-label="Next month"
             >
@@ -2289,10 +2404,15 @@ export default function App() {
             {/* Compact Today Button */}
             <button
               onClick={goToday}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#f1c40f] hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs transition shrink-0 whitespace-nowrap flex items-center gap-1 cursor-pointer"
+              className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-xs shadow-xs transition shrink-0 whitespace-nowrap flex items-center gap-1 cursor-pointer ${
+                hasCustomTheme
+                  ? 'text-white'
+                  : 'bg-[#f1c40f] hover:bg-amber-400 text-slate-950'
+              }`}
+              style={themeGradientStyle}
               title="Go to Today"
             >
-              <Calendar className="w-3 h-3 text-slate-950" />
+              <Calendar className={`w-3 h-3 ${hasCustomTheme ? 'text-white' : 'text-slate-950'}`} />
               <span>Today</span>
             </button>
           </div>
@@ -2307,17 +2427,29 @@ export default function App() {
 
           {/* Month Subtitle, Seasonal Meaning & Slide Cue */}
           {monthDescription && (
-            <div className="px-1 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div
+              className={`px-1 text-xs flex flex-wrap items-center justify-between gap-x-2 gap-y-1 ${
+                darkMode ? 'text-slate-300' : 'text-slate-500'
+              }`}
+            >
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-bold text-[#0e2a3a]">
+                <span className={`font-bold ${darkMode ? 'text-amber-300' : 'text-[#0e2a3a]'}`}>
                   {KHASI_MONTHS[currentMonth]} ({ENG_MONTHS[currentMonth]} {currentYear})
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#0fb9a0] font-semibold">{monthDescription.season}</span>
+                <span className={`font-semibold ${darkMode ? 'text-teal-300' : 'text-[#0fb9a0]'}`}>
+                  {monthDescription.season}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span className="italic">{monthDescription.meaning}</span>
               </div>
-              <span className="text-[11px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 flex items-center gap-1 select-none">
+              <span
+                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border flex items-center gap-1 select-none ${
+                  darkMode
+                    ? 'text-slate-300 bg-slate-800 border-slate-700'
+                    : 'text-slate-400 bg-slate-100 border-slate-200'
+                }`}
+              >
                 <span>👈</span>
                 <span>Slide page to change month</span>
                 <span>👉</span>
@@ -2328,35 +2460,59 @@ export default function App() {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="px-3 md:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs no-print">
+        <div
+          className={`px-3 md:px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2.5 text-xs no-print ${
+            darkMode
+              ? 'bg-slate-800/80 border-slate-800 text-slate-200'
+              : 'bg-slate-50 border-slate-200'
+          }`}
+        >
           
           {/* Name Display Mode */}
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-600">Names:</span>
-            <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-              {(['Dual', 'Khasi', 'Jaintia'] as NameMode[]).map(mode => (
-                <button
-                  key={mode}
-                  onClick={() => setNameMode(mode)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
-                    nameMode === mode
-                      ? 'bg-[#0e2a3a] text-white shadow-xs'
-                      : 'text-slate-700 hover:text-slate-950'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+            <span className={`font-bold ${darkMode ? 'text-slate-200' : 'text-slate-600'}`}>Names:</span>
+            <div
+              className={`inline-flex rounded-lg p-0.5 ${
+                darkMode ? 'bg-slate-900 border border-slate-700' : 'bg-slate-200/80'
+              }`}
+            >
+              {(['Dual', 'Khasi', 'Jaintia'] as NameMode[]).map(mode => {
+                const isActiveMode = nameMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    onClick={() => setNameMode(mode)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                      isActiveMode
+                        ? hasCustomTheme
+                          ? 'text-white shadow-xs'
+                          : 'bg-[#0e2a3a] text-white shadow-xs'
+                        : darkMode
+                        ? 'text-slate-300 hover:text-white'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                    style={isActiveMode && hasCustomTheme ? themeGradientStyle : undefined}
+                  >
+                    {mode}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Market Highlight Filter */}
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-600">Highlight Market:</span>
+            <span className={`font-bold ${darkMode ? 'text-slate-200' : 'text-slate-600'}`}>
+              Highlight Market:
+            </span>
             <select
               value={highlightMarketIdx === null ? '' : highlightMarketIdx}
               onChange={e => setHighlightMarketIdx(e.target.value === '' ? null : Number(e.target.value))}
-              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden"
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg border focus:outline-hidden ${
+                darkMode
+                  ? 'kj-input-control border-slate-700 bg-slate-900 text-slate-100'
+                  : 'border-slate-300 bg-white text-slate-800'
+              }`}
             >
               <option value="">None (Show All)</option>
               {CYCLE.map(m => (
@@ -2368,7 +2524,9 @@ export default function App() {
             {highlightMarketIdx !== null && (
               <button
                 onClick={() => setHighlightMarketIdx(null)}
-                className="text-slate-400 hover:text-slate-700 text-[11px] underline"
+                className={`text-[11px] underline ${
+                  darkMode ? 'text-slate-300 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+                }`}
               >
                 Clear
               </button>
@@ -2390,8 +2548,24 @@ export default function App() {
           title="Slide or click trailing date numbers to change months"
         >
           
-          {/* Day Headers (MON to SUN) - Fixed at top */}
-          <div className="grid grid-cols-7 bg-[#0e2a3a] text-white rounded-t-xl text-center py-2.5 text-[11px] md:text-xs font-extrabold tracking-wider shadow-xs z-10 relative print:py-1 print:text-[10px] print:rounded-none">
+          {/* Day Headers (MON to SUN) - Fixed at top (uses light version of gradient theme) */}
+          <div
+            className={`grid grid-cols-7 rounded-t-xl text-center py-2.5 text-[11px] md:text-xs font-extrabold tracking-wider shadow-xs z-10 relative print:py-1 print:text-[10px] print:rounded-none ${
+              hasCustomTheme
+                ? 'border border-b-0 border-black/5'
+                : darkMode
+                ? 'bg-[#16384d] text-slate-100'
+                : 'bg-[#0e2a3a] text-white'
+            }`}
+            style={
+              hasCustomTheme
+                ? {
+                    background: darkMode ? activeTheme.weekGradientDark : activeTheme.weekGradientLight,
+                    color: darkMode ? activeTheme.weekTextDark : activeTheme.weekTextLight,
+                  }
+                : undefined
+            }
+          >
             <div>MON</div>
             <div>TUE</div>
             <div>WED</div>
@@ -2402,7 +2576,11 @@ export default function App() {
           </div>
 
           {/* Smooth Sliding Viewport (Overflow Hidden like Mobile App Carousel) */}
-          <div className="relative overflow-hidden rounded-b-xl shadow-xs bg-slate-50 flex-1 min-h-[380px] print:min-h-0 print:overflow-visible print:bg-white print:shadow-none print:rounded-none">
+          <div
+            className={`relative overflow-hidden rounded-b-xl shadow-xs flex-1 min-h-[380px] print:min-h-0 print:overflow-visible print:bg-white print:shadow-none print:rounded-none ${
+              darkMode ? 'bg-slate-900' : 'bg-slate-50'
+            }`}
+          >
             
             {/* Active Month Card */}
             <div
@@ -2426,6 +2604,10 @@ export default function App() {
                 onCurrentDayClick={handleCurrentDayClick}
                 onTrailingDayClick={handleTrailingDayClick}
                 isRealToday={isRealToday}
+                darkMode={darkMode}
+                themeGradient={hasCustomTheme ? activeTheme.gradient : null}
+                themeAccentHex={activeTheme.accentHex}
+                selectedDate={selectedCalendarDay}
               />
             </div>
 
@@ -2457,6 +2639,10 @@ export default function App() {
                   onCurrentDayClick={handleCurrentDayClick}
                   onTrailingDayClick={handleTrailingDayClick}
                   isRealToday={isRealToday}
+                  darkMode={darkMode}
+                  themeGradient={hasCustomTheme ? activeTheme.gradient : null}
+                  themeAccentHex={activeTheme.accentHex}
+                  selectedDate={selectedCalendarDay}
                 />
               </div>
             )}
@@ -2466,9 +2652,13 @@ export default function App() {
         </div>
 
         {/* Cultural Quick Reference Banner - 8 Sngi Iew Dual Cycle */}
-        <div className="p-3 md:p-4 bg-slate-50 border-t border-slate-200 space-y-2 no-print">
+        <div
+          className={`p-3 md:p-4 border-t space-y-2 no-print ${
+            darkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-800">
+            <div className={`flex items-center gap-1.5 font-bold ${darkMode ? 'text-slate-100' : 'text-slate-800'}`}>
               <span className="w-2 h-2 rounded-full bg-[#f1c40f]" />
               <span>
                 8 Sngi Iew Cycle {nameMode === 'Dual' ? '(Khasi / Jaintia)' : nameMode === 'Khasi' ? '(Khasi)' : '(Jaintia)'}:
@@ -2476,7 +2666,9 @@ export default function App() {
               {highlightMarketIdx !== null && (
                 <button
                   onClick={() => setHighlightMarketIdx(null)}
-                  className="text-slate-400 hover:text-slate-700 font-normal text-[11px] underline ml-1"
+                  className={`font-normal text-[11px] underline ml-1 ${
+                    darkMode ? 'text-slate-300 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+                  }`}
                 >
                   Clear filter
                 </button>
@@ -2487,7 +2679,9 @@ export default function App() {
               <a
                 href="/guide"
                 onClick={(e) => navigateToPage('/guide', e)}
-                className="text-[#0fb9a0] font-bold hover:underline text-xs flex items-center gap-1"
+                className={`font-bold hover:underline text-xs flex items-center gap-1 ${
+                  darkMode ? 'text-teal-300' : 'text-[#0fb9a0]'
+                }`}
               >
                 <span>Learn history & market locations</span>
                 <span>&rarr;</span>
@@ -2495,7 +2689,9 @@ export default function App() {
             ) : (
               <button
                 onClick={() => setShowGuide(true)}
-                className="text-[#0fb9a0] font-bold hover:underline text-xs flex items-center gap-1"
+                className={`font-bold hover:underline text-xs flex items-center gap-1 ${
+                  darkMode ? 'text-teal-300' : 'text-[#0fb9a0]'
+                }`}
               >
                 <span>Learn history & market locations</span>
                 <span>&rarr;</span>
@@ -2511,29 +2707,76 @@ export default function App() {
                 <button
                   key={m.index}
                   onClick={() => setHighlightMarketIdx(isSelected ? null : m.index)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all duration-150 flex items-center gap-1 shadow-xs ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all duration-150 flex items-center gap-1 shadow-xs cursor-pointer ${
                     isSelected
-                      ? 'bg-[#0e2a3a] text-white border-[#0e2a3a] ring-2 ring-[#f1c40f]'
+                      ? hasCustomTheme
+                        ? 'text-white border-transparent ring-2 ring-[#f1c40f]'
+                        : 'bg-[#0e2a3a] text-white border-[#0e2a3a] ring-2 ring-[#f1c40f]'
+                      : darkMode
+                      ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-slate-500 hover:bg-slate-700'
                       : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400 hover:bg-slate-100'
                   }`}
+                  style={isSelected && hasCustomTheme ? themeGradientStyle : undefined}
                   title={`Click to highlight all ${displayName} days in calendar`}
                 >
                   {nameMode === 'Dual' ? (
                     <>
-                      <span className={isSelected ? 'text-[#f1c40f] font-bold' : 'text-slate-900 font-bold'}>
+                      <span
+                        className={
+                          isSelected
+                            ? hasCustomTheme
+                              ? 'text-white font-bold'
+                              : 'text-[#f1c40f] font-bold'
+                            : darkMode
+                            ? 'text-slate-100 font-bold'
+                            : 'text-slate-900 font-bold'
+                        }
+                      >
                         {m.khasi}
                       </span>
-                      <span className="text-slate-400 font-light">/</span>
-                      <span className={isSelected ? 'text-teal-300 font-medium' : 'text-teal-800 font-medium'}>
+                      <span className={isSelected && hasCustomTheme ? 'text-white/75 font-light' : 'text-slate-400 font-light'}>
+                        /
+                      </span>
+                      <span
+                        className={
+                          isSelected
+                            ? hasCustomTheme
+                              ? 'text-white/95 font-medium'
+                              : 'text-teal-300 font-medium'
+                            : darkMode
+                            ? 'text-teal-300 font-medium'
+                            : 'text-teal-800 font-medium'
+                        }
+                      >
                         {m.pnar}
                       </span>
                     </>
                   ) : nameMode === 'Khasi' ? (
-                    <span className={isSelected ? 'text-[#f1c40f] font-bold' : 'text-slate-900 font-bold'}>
+                    <span
+                      className={
+                        isSelected
+                          ? hasCustomTheme
+                            ? 'text-white font-bold'
+                            : 'text-[#f1c40f] font-bold'
+                          : darkMode
+                          ? 'text-slate-100 font-bold'
+                          : 'text-slate-900 font-bold'
+                      }
+                    >
                       {m.khasi}
                     </span>
                   ) : (
-                    <span className={isSelected ? 'text-[#f1c40f] font-bold' : 'text-teal-900 font-bold'}>
+                    <span
+                      className={
+                        isSelected
+                          ? hasCustomTheme
+                            ? 'text-white font-bold'
+                            : 'text-[#f1c40f] font-bold'
+                          : darkMode
+                          ? 'text-teal-300 font-bold'
+                          : 'text-teal-900 font-bold'
+                      }
+                    >
                       {m.pnar}
                     </span>
                   )}
@@ -2546,7 +2789,10 @@ export default function App() {
         )}
 
         {/* Footer with new order */}
-        <footer className="text-center p-6 md:p-8 bg-[#0e2a3a] text-white space-y-3 sm:space-y-4 no-print">
+        <footer
+          className="text-center p-6 md:p-8 bg-[#0e2a3a] text-white space-y-3 sm:space-y-4 no-print"
+          style={themeGradientStyle}
+        >
           
           {/* 1. First line on top: Real links in Chrome Browser View; popup buttons in Installed App View */}
           {!isApp ? (
@@ -2620,7 +2866,7 @@ export default function App() {
           )}
 
           {/* 2. Second line: Crafted with pride for our people */}
-          <div className="text-xs sm:text-sm text-slate-300 font-medium tracking-wide">
+          <div className={`text-xs sm:text-sm font-medium tracking-wide ${hasCustomTheme ? 'text-white/90' : 'text-slate-300'}`}>
             Crafted with pride for our people
           </div>
 
@@ -2629,7 +2875,7 @@ export default function App() {
             <div className="text-base sm:text-lg font-black tracking-tight font-display text-white">
               KHASI JAINTIA CALENDAR
             </div>
-            <div className="text-xs sm:text-sm font-bold text-[#f1c40f] mt-0.5">
+            <div className={`text-xs sm:text-sm font-bold mt-0.5 ${hasCustomTheme ? 'text-white/95' : 'text-[#f1c40f]'}`}>
               By Ieij Iala Ka Jong
             </div>
           </div>
@@ -2961,6 +3207,23 @@ export default function App() {
       {showSourcesDisclaimerModal && isApp && (
         <SourcesDisclaimerModal
           onClose={() => setShowSourcesDisclaimerModal(false)}
+        />
+      )}
+
+      {/* Settings Modal - Dark Mode & Gradient Theme Colour (Saved locally on device) */}
+      {showSettingsModal && (
+        <SettingsModal
+          onClose={() => setShowSettingsModal(false)}
+          darkMode={darkMode}
+          onSetDarkMode={(enabled) => {
+            setDarkMode(enabled);
+            saveDarkModePreference(enabled);
+          }}
+          activeThemeId={themeId}
+          onSetThemeId={(nextThemeId) => {
+            setThemeId(nextThemeId);
+            saveThemeIdPreference(nextThemeId);
+          }}
         />
       )}
 

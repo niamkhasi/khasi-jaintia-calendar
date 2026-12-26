@@ -1,6 +1,6 @@
 // Service Worker for Khasi Jaintia Calendar
 // Cloudflare Workers Static Assets & PWA compliant
-const CACHE_NAME = "khasi-calendar-v2.2";
+const CACHE_NAME = "khasi-calendar-v2.3";
 
 // Explicit list of assets that ACTUALLY exist in the deployment
 const urlsToCache = [
@@ -71,6 +71,8 @@ self.addEventListener("fetch", (event) => {
 
   // Bypass Vite dev server modules & pre-bundled deps so React/Vite hashes never go stale
   if (
+    url.pathname === "/sitemap.xml" ||
+    url.pathname === "/robots.txt" ||
     url.pathname.startsWith("/src/") ||
     url.pathname.startsWith("/node_modules/") ||
     url.pathname.startsWith("/@vite/") ||

@@ -8,12 +8,12 @@ interface UseBackExitGuardOptions {
 }
 
 interface UseBackExitGuardResult {
-  showExitDialog: boolean;
-  confirmExit: () => void;
-  cancelExit: () => void;
+  showLeaveDialog: boolean;
+  stayOnApp: () => void;
 }
 
 const GUARD_KEY = 'kjGuard';
+const AUTO_CLOSE_MS = 3000;
 
 function currentUrl(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -25,30 +25,47 @@ export function useBackExitGuard({
   onCloseTopOverlay,
   onNavigateHome,
 }: UseBackExitGuardOptions): UseBackExitGuardResult {
-  const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
+  const [showLeaveDialog, setShowLeaveDialog] = useState<boolean>(false);
 
   const currentPathRef = useRef<string>(currentPath);
   const overlayCountRef = useRef<number>(overlayCount);
   const prevOverlayCountRef = useRef<number>(overlayCount);
-  const showExitDialogRef = useRef<boolean>(showExitDialog);
+  const showLeaveDialogRef = useRef<boolean>(showLeaveDialog);
   const onCloseTopOverlayRef = useRef(onCloseTopOverlay);
   const onNavigateHomeRef = useRef(onNavigateHome);
   const initializedRef = useRef<boolean>(false);
+  const skipNextPopRef = useRef<number>(0);
+  const autoCloseTimerRef = useRef<number | null>(null);
+  const skipResetTimerRef = useRef<number | null>(null);
 
   currentPathRef.current = currentPath;
   overlayCountRef.current = overlayCount;
-  showExitDialogRef.current = showExitDialog;
+  showLeaveDialogRef.current = showLeaveDialog;
   onCloseTopOverlayRef.current = onCloseTopOverlay;
   onNavigateHomeRef.current = onNavigateHome;
 
-  const armTrap = useCallback(() => {
+  const clearAutoCloseTimer = useCallback(() => {
+    if (autoCloseTimerRef.current !== null) {
+      window.clearTimeout(autoCloseTimerRef.current);
+      autoCloseTimerRef.current = null;
+    }
+  }, []);
+
+  // Re-arm the single homepage history trap strictly once: [base] -> [base, trap]
+  const reArmTrap = useCallback(() => {
     if (typeof window === 'undefined') return;
     if (currentPathRef.current !== '/' || overlayCountRef.current > 0) return;
     if (window.history.state?.[GUARD_KEY] === 'trap') return;
     window.history.pushState({ [GUARD_KEY]: 'trap' }, '', currentUrl());
   }, []);
 
-  // Initialize trap once on homepage and register a single popstate listener
+  const stayOnApp = useCallback(() => {
+    clearAutoCloseTimer();
+    setShowLeaveDialog(false);
+    reArmTrap();
+  }, [clearAutoCloseTimer, reArmTrap]);
+
+  // Single back-button trap handler for the whole app (no duplicates, no Yes/Exit).
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -65,115 +82,87 @@ export function useBackExitGuard({
       }
     }
 
-    // Push one gesture-backed trap entry on first user tap so Chrome Android
-    // does not skip the homepage history guard on Back press.
-    const handleFirstGesture = () => {
-      if (currentPathRef.current === '/' && overlayCountRef.current === 0) {
-        window.history.pushState({ [GUARD_KEY]: 'trap' }, '', currentUrl());
-      }
-    };
-
     const handlePopState = () => {
-      // If exit dialog is already open, close it and keep the trap armed.
-      if (showExitDialogRef.current) {
-        setShowExitDialog(false);
-        armTrap();
+      // Ignore synthetic popstate fired when removing an orphaned overlay entry on X close.
+      if (skipNextPopRef.current > 0) {
+        skipNextPopRef.current -= 1;
         return;
       }
 
-      // If any modal/overlay is open, close only the topmost one (no exit popup).
+      // While leave popup is open, NEVER intercept, NEVER pushState, NEVER close popup.
+      // Let natural TWA back exit immediately.
+      if (showLeaveDialogRef.current) {
+        return;
+      }
+
+      // 1. If a modal/overlay is open, close only the topmost one (no leave popup).
       if (overlayCountRef.current > 0) {
         onCloseTopOverlayRef.current();
         return;
       }
 
-      // If on a sub-page, return to homepage (no exit popup) and arm trap.
+      // 2. If on a sub-page, go back to homepage (no leave popup).
       if (currentPathRef.current !== '/') {
         onNavigateHomeRef.current();
-        if (window.location.pathname === '/' && window.history.state?.[GUARD_KEY] !== 'trap') {
-          window.history.pushState({ [GUARD_KEY]: 'trap' }, '', currentUrl());
-        }
         return;
       }
 
-      // On homepage with no overlay open: ALWAYS ask before exiting and keep trap armed.
-      if (window.history.state?.[GUARD_KEY] !== 'trap') {
-        window.history.pushState({ [GUARD_KEY]: 'trap' }, '', currentUrl());
-      }
-      setShowExitDialog(true);
+      // 3. First Back press on homepage: show popup and do NOT pushState again so the
+      //    second Back press naturally leaves the TWA immediately.
+      setShowLeaveDialog(true);
+      clearAutoCloseTimer();
+      autoCloseTimerRef.current = window.setTimeout(() => {
+        autoCloseTimerRef.current = null;
+        setShowLeaveDialog(false);
+        reArmTrap();
+      }, AUTO_CLOSE_MS);
     };
 
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
     window.addEventListener('popstate', handlePopState);
 
     return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
       window.removeEventListener('popstate', handlePopState);
+      clearAutoCloseTimer();
+      if (skipResetTimerRef.current !== null) {
+        window.clearTimeout(skipResetTimerRef.current);
+        skipResetTimerRef.current = null;
+      }
     };
-  }, [armTrap]);
+  }, [clearAutoCloseTimer, reArmTrap]);
 
-  // Push one history entry when a new overlay/modal opens (never call history.go on X close).
+  // Keep history stack strictly aligned with open overlays so closing a modal via X
+  // never leaves an extra entry between [trap] and [base].
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const prev = prevOverlayCountRef.current;
     prevOverlayCountRef.current = overlayCount;
 
     if (overlayCount > prev) {
-      window.history.pushState({ [GUARD_KEY]: 'overlay' }, '', currentUrl());
-    } else if (overlayCount === 0 && currentPath === '/' && !showExitDialog) {
-      armTrap();
+      if (showLeaveDialogRef.current) {
+        clearAutoCloseTimer();
+        setShowLeaveDialog(false);
+      }
+      for (let i = prev; i < overlayCount; i++) {
+        window.history.pushState({ [GUARD_KEY]: 'overlay' }, '', currentUrl());
+      }
+    } else if (overlayCount < prev) {
+      // If modal was closed via X button (not Back press), the top history entry is still 'overlay'.
+      if (window.history.state?.[GUARD_KEY] === 'overlay') {
+        const diff = prev - overlayCount;
+        skipNextPopRef.current += 1;
+        window.history.go(-diff);
+        if (skipResetTimerRef.current !== null) {
+          window.clearTimeout(skipResetTimerRef.current);
+        }
+        skipResetTimerRef.current = window.setTimeout(() => {
+          skipResetTimerRef.current = null;
+          if (skipNextPopRef.current > 0) {
+            skipNextPopRef.current -= 1;
+          }
+        }, 250);
+      }
     }
-  }, [overlayCount, currentPath, showExitDialog, armTrap]);
+  }, [overlayCount, clearAutoCloseTimer]);
 
-  // Ensure homepage trap is armed whenever user lands on '/' without overlays.
-  useEffect(() => {
-    if (currentPath === '/' && overlayCount === 0 && !showExitDialog) {
-      armTrap();
-    }
-  }, [currentPath, overlayCount, showExitDialog, armTrap]);
-
-  const cancelExit = useCallback(() => {
-    setShowExitDialog(false);
-    armTrap();
-  }, [armTrap]);
-
-  const confirmExit = useCallback(() => {
-    setShowExitDialog(false);
-    if (typeof window === 'undefined') return;
-
-    // Prefer native wrapper exit bridges if available.
-    const win = window as unknown as {
-      Android?: { exitApp?: () => void };
-      AndroidInterface?: { exitApp?: () => void };
-    };
-    const nav = navigator as unknown as {
-      app?: { exitApp?: () => void };
-    };
-
-    if (typeof win.Android?.exitApp === 'function') {
-      win.Android.exitApp();
-      return;
-    }
-    if (typeof win.AndroidInterface?.exitApp === 'function') {
-      win.AndroidInterface.exitApp();
-      return;
-    }
-    if (typeof nav.app?.exitApp === 'function') {
-      nav.app.exitApp();
-      return;
-    }
-
-    // Never call history.back() — that returns to homepage and breaks the trap.
-    try {
-      window.close();
-    } catch {
-      // Host browser may restrict script-initiated window close.
-    }
-
-    // Keep the homepage trap armed so if the host blocks window.close(),
-    // the next Back press still triggers the exit confirmation popup.
-    armTrap();
-  }, [armTrap]);
-
-  return { showExitDialog, confirmExit, cancelExit };
+  return { showLeaveDialog, stayOnApp };
 }

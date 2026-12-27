@@ -246,7 +246,7 @@ export default function App() {
   if (showAdminManager) overlayClosers.push(() => setShowAdminManager(false));
   if (showAdminNotificationModal) overlayClosers.push(() => setShowAdminNotificationModal(false));
 
-  const { showExitDialog, confirmExit, cancelExit } = useBackExitGuard({
+  const { showLeaveDialog, stayOnApp } = useBackExitGuard({
     currentPath,
     overlayCount: overlayClosers.length,
     onCloseTopOverlay: () => {
@@ -394,7 +394,11 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const currentUrlPath = normalizeWebsitePath(window.location.pathname);
       if (currentUrlPath !== normalized) {
-        window.history.pushState({}, '', normalized);
+        if (window.history.state?.kjGuard === 'overlay') {
+          window.history.replaceState({ kjGuard: 'page' }, '', normalized);
+        } else {
+          window.history.pushState({ kjGuard: 'page' }, '', normalized);
+        }
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -3289,13 +3293,10 @@ export default function App() {
         />
       )}
 
-      {showExitDialog && (
+      {showLeaveDialog && (
         <ExitConfirmDialog
           darkMode={darkMode}
-          hasCustomTheme={hasCustomTheme}
-          gradient={activeTheme.gradient}
-          onConfirm={confirmExit}
-          onCancel={cancelExit}
+          onStay={stayOnApp}
         />
       )}
 

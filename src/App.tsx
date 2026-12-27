@@ -62,6 +62,8 @@ import { AndroidBuildModal } from './components/AndroidBuildModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useCalendarNotes } from './hooks/useCalendarNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useBackExitGuard } from './hooks/useBackExitGuard';
+import { ExitConfirmDialog } from './components/ExitConfirmDialog';
 import { useFirebaseHolidays, ADMIN_EMAILS } from './hooks/useFirebaseHolidays';
 import { billingClient, PurchaseResult } from './services/billingClient';
 import { BannerCarousel } from './components/BannerCarousel';
@@ -198,7 +200,6 @@ export default function App() {
   const [themeId, setThemeId] = useState<ThemeId>(() => getThemeIdPreference());
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
-  const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
     getCachedAdminNotifications()
   );
@@ -209,210 +210,54 @@ export default function App() {
   const mobileTopRightMenuRef = useRef<HTMLDivElement>(null);
   const desktopTopRightMenuRef = useRef<HTMLDivElement>(null);
 
-  // History API back-button tracking refs
-  const hasInitHistoryRef = useRef<boolean>(false);
-  const isExitingRef = useRef<boolean>(false);
-  const ignoreNextPopCountRef = useRef<number>(0);
-  const pushedModalStackRef = useRef<string[]>([]);
-  const currentPathRef = useRef<string>(currentPath);
-  const showExitConfirmRef = useRef<boolean>(showExitConfirm);
-  const openModalsRef = useRef<string[]>([]);
+  // Ordered bottom -> top so device Back closes the topmost open overlay first.
+  const overlayClosers: Array<() => void> = [];
+  if (showTopRightMenu) overlayClosers.push(() => setShowTopRightMenu(false));
+  if (showProfileMenu) overlayClosers.push(() => setShowProfileMenu(false));
+  if (selectedDayInfo) overlayClosers.push(() => setSelectedDayInfo(null));
+  if (showGuide) overlayClosers.push(() => setShowGuide(false));
+  if (showFinder) overlayClosers.push(() => setShowFinder(false));
+  if (showHolidays) overlayClosers.push(() => setShowHolidays(false));
+  if (showUpcomingFestivalsModal) overlayClosers.push(() => setShowUpcomingFestivalsModal(false));
+  if (showArticles) overlayClosers.push(() => setShowArticles(false));
+  if (showAboutUs) overlayClosers.push(() => setShowAboutUs(false));
+  if (showPrivacyPolicy) overlayClosers.push(() => setShowPrivacyPolicy(false));
+  if (showTerms) overlayClosers.push(() => setShowTerms(false));
+  if (showContactUs) overlayClosers.push(() => setShowContactUs(false));
+  if (showCustomerCare) overlayClosers.push(() => setShowCustomerCare(false));
+  if (showWidgetsModal) overlayClosers.push(() => setShowWidgetsModal(false));
+  if (showSourcesDisclaimerModal) overlayClosers.push(() => setShowSourcesDisclaimerModal(false));
+  if (showSettingsModal) overlayClosers.push(() => setShowSettingsModal(false));
+  if (showBellModal) overlayClosers.push(() => setShowBellModal(false));
+  if (showHolidayManager) overlayClosers.push(() => setShowHolidayManager(false));
+  if (showPaywall) overlayClosers.push(() => setShowPaywall(false));
+  if (recentPurchase && !showAddPaidHoliday) overlayClosers.push(() => setRecentPurchase(null));
+  if (showAddPaidHoliday) {
+    overlayClosers.push(() => {
+      setShowAddPaidHoliday(false);
+      setAddHolidayPreselectedDate(undefined);
+    });
+  }
+  if (showRules) overlayClosers.push(() => setShowRules(false));
+  if (activeWishHoliday) overlayClosers.push(() => setActiveWishHoliday(null));
+  if (showBannerSettings) overlayClosers.push(() => setShowBannerSettings(false));
+  if (showFireworksSettings) overlayClosers.push(() => setShowFireworksSettings(false));
+  if (showAndroidBuild) overlayClosers.push(() => setShowAndroidBuild(false));
+  if (showAdminManager) overlayClosers.push(() => setShowAdminManager(false));
+  if (showAdminNotificationModal) overlayClosers.push(() => setShowAdminNotificationModal(false));
 
-  // Active modals/popups ordered bottom -> top (last item closes first on phone back press)
-  const openModals = useMemo(() => {
-    const list: string[] = [];
-    if (showTopRightMenu) list.push('menu');
-    if (showProfileMenu) list.push('profile');
-    if (selectedDayInfo) list.push('day-details');
-    if (showGuide) list.push('guide');
-    if (showFinder) list.push('finder');
-    if (showHolidays) list.push('holidays');
-    if (showUpcomingFestivalsModal) list.push('upcoming-festivals');
-    if (showArticles) list.push('articles');
-    if (showAboutUs) list.push('about');
-    if (showPrivacyPolicy) list.push('privacy-policy');
-    if (showTerms) list.push('terms');
-    if (showContactUs) list.push('contact');
-    if (showCustomerCare) list.push('help');
-    if (showWidgetsModal) list.push('widgets');
-    if (showSourcesDisclaimerModal) list.push('sources-disclaimer');
-    if (showSettingsModal) list.push('settings');
-    if (showBellModal) list.push('notifications');
-    if (showHolidayManager) list.push('holiday-manager');
-    if (showPaywall) list.push('paywall');
-    if (recentPurchase && !showAddPaidHoliday) list.push('purchase-success');
-    if (showAddPaidHoliday) list.push('add-holiday');
-    if (showRules) list.push('rules');
-    if (activeWishHoliday) list.push('holiday-wish');
-    if (showBannerSettings) list.push('banner-settings');
-    if (showFireworksSettings) list.push('fireworks-settings');
-    if (showAndroidBuild) list.push('android-build');
-    if (showAdminManager) list.push('admin-manager');
-    if (showAdminNotificationModal) list.push('admin-notifications');
-    return list;
-  }, [
-    showTopRightMenu,
-    showProfileMenu,
-    selectedDayInfo,
-    showGuide,
-    showFinder,
-    showHolidays,
-    showUpcomingFestivalsModal,
-    showArticles,
-    showAboutUs,
-    showPrivacyPolicy,
-    showTerms,
-    showContactUs,
-    showCustomerCare,
-    showWidgetsModal,
-    showSourcesDisclaimerModal,
-    showSettingsModal,
-    showBellModal,
-    showHolidayManager,
-    showPaywall,
-    recentPurchase,
-    showAddPaidHoliday,
-    showRules,
-    activeWishHoliday,
-    showBannerSettings,
-    showFireworksSettings,
-    showAndroidBuild,
-    showAdminManager,
-    showAdminNotificationModal,
-  ]);
-
-  currentPathRef.current = currentPath;
-  showExitConfirmRef.current = showExitConfirm;
-  openModalsRef.current = openModals;
-
-  const closeModalById = useCallback((modalId: string) => {
-    switch (modalId) {
-      case 'menu':
-        setShowTopRightMenu(false);
-        break;
-      case 'profile':
-        setShowProfileMenu(false);
-        break;
-      case 'day-details':
-        setSelectedDayInfo(null);
-        break;
-      case 'guide':
-        setShowGuide(false);
-        break;
-      case 'finder':
-        setShowFinder(false);
-        break;
-      case 'holidays':
-        setShowHolidays(false);
-        break;
-      case 'upcoming-festivals':
-        setShowUpcomingFestivalsModal(false);
-        break;
-      case 'articles':
-        setShowArticles(false);
-        break;
-      case 'about':
-        setShowAboutUs(false);
-        break;
-      case 'privacy-policy':
-        setShowPrivacyPolicy(false);
-        break;
-      case 'terms':
-        setShowTerms(false);
-        break;
-      case 'contact':
-        setShowContactUs(false);
-        break;
-      case 'help':
-        setShowCustomerCare(false);
-        break;
-      case 'widgets':
-        setShowWidgetsModal(false);
-        break;
-      case 'sources-disclaimer':
-        setShowSourcesDisclaimerModal(false);
-        break;
-      case 'settings':
-        setShowSettingsModal(false);
-        break;
-      case 'notifications':
-        setShowBellModal(false);
-        break;
-      case 'holiday-manager':
-        setShowHolidayManager(false);
-        break;
-      case 'paywall':
-        setShowPaywall(false);
-        break;
-      case 'purchase-success':
-        setRecentPurchase(null);
-        break;
-      case 'add-holiday':
-        setShowAddPaidHoliday(false);
-        setAddHolidayPreselectedDate(undefined);
-        break;
-      case 'rules':
-        setShowRules(false);
-        break;
-      case 'holiday-wish':
-        setActiveWishHoliday(null);
-        break;
-      case 'banner-settings':
-        setShowBannerSettings(false);
-        break;
-      case 'fireworks-settings':
-        setShowFireworksSettings(false);
-        break;
-      case 'android-build':
-        setShowAndroidBuild(false);
-        break;
-      case 'admin-manager':
-        setShowAdminManager(false);
-        break;
-      case 'admin-notifications':
-        setShowAdminNotificationModal(false);
-        break;
-      default:
-        break;
-    }
-  }, []);
-
-  const ensureHomeGuard = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    if (currentPathRef.current !== '/' || openModalsRef.current.length > 0) return;
-    if (window.history.state?.kjNav === 'home-guard') return;
-    const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', url);
-  }, []);
-
-  const handleCancelExit = useCallback(() => {
-    setShowExitConfirm(false);
-    ensureHomeGuard();
-  }, [ensureHomeGuard]);
-
-  const handleConfirmExit = useCallback(() => {
-    isExitingRef.current = true;
-    setShowExitConfirm(false);
-    if (typeof window === 'undefined') return;
-
-    // Do NOT call history.back() here — on TWA/PWA that navigates back to the
-    // homepage and consumes the back-button trap so the next press exits without a popup.
-    try {
-      window.close();
-    } catch {
-      // Ignore environments that restrict script-initiated close
-    }
-
-    // If the host browser blocks window.close() (e.g. a regular browser tab),
-    // stay on the current screen and re-arm the trap so the next Back press
-    // still shows the exit popup instead of exiting silently.
-    window.setTimeout(() => {
-      isExitingRef.current = false;
-      if (document.visibilityState === 'visible') {
-        ensureHomeGuard();
-      }
-    }, 250);
-  }, [ensureHomeGuard]);
+  const { showExitDialog, confirmExit, cancelExit } = useBackExitGuard({
+    currentPath,
+    overlayCount: overlayClosers.length,
+    onCloseTopOverlay: () => {
+      const closeTop = overlayClosers[overlayClosers.length - 1];
+      if (closeTop) closeTop();
+    },
+    onNavigateHome: () => {
+      setSelectedDayInfo(null);
+      setCurrentPath('/');
+    },
+  });
 
   useEffect(() => {
     let syncTimer: any;
@@ -471,78 +316,6 @@ export default function App() {
       mediaQuery.addEventListener('change', handleDisplayModeChange);
     }
 
-    // Initialize History API guard ONCE on first app load
-    if (!hasInitHistoryRef.current && typeof window !== 'undefined') {
-      hasInitHistoryRef.current = true;
-      const initialPath = normalizeWebsitePath(window.location.pathname);
-      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (initialPath === '/') {
-        if (window.history.state?.kjNav === 'base') {
-          window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', currentUrl);
-        } else if (window.history.state?.kjNav !== 'home-guard') {
-          window.history.replaceState({ kjNav: 'base', page: '/' }, '', currentUrl);
-          window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', currentUrl);
-        }
-      } else if (!window.history.state?.kjNav) {
-        // Keep direct sub-page links, refresh, and sitemap pages intact without polluting history
-        window.history.replaceState({ kjNav: 'page', page: initialPath }, '', currentUrl);
-      }
-    }
-
-    // Re-ensure home guard on first user interaction to satisfy Chrome's back-button intervention
-    const handleFirstUserGesture = () => {
-      ensureHomeGuard();
-    };
-    window.addEventListener('pointerdown', handleFirstUserGesture, { once: true, passive: true });
-
-    const handlePopState = () => {
-      if (isExitingRef.current) {
-        return;
-      }
-
-      // Ignore synthetic popstate caused by closing a modal via its X button
-      if (ignoreNextPopCountRef.current > 0) {
-        ignoreNextPopCountRef.current -= 1;
-        return;
-      }
-
-      // 1. If the Exit confirmation popup is already open, close it and re-arm guard (no duplicate popup)
-      if (showExitConfirmRef.current) {
-        setShowExitConfirm(false);
-        ensureHomeGuard();
-        return;
-      }
-
-      // 2. If any modal/popup is open, close only the topmost modal
-      const activeModals = openModalsRef.current;
-      if (activeModals.length > 0) {
-        const topModal = activeModals[activeModals.length - 1];
-        pushedModalStackRef.current = pushedModalStackRef.current.slice(0, -1);
-        closeModalById(topModal);
-        return;
-      }
-
-      // 3. Else if current page is not home, go back to home/calendar page
-      const nextPath = normalizeWebsitePath(window.location.pathname);
-      if (currentPathRef.current !== '/') {
-        setSelectedDayInfo(null);
-        setCurrentPath('/');
-        if (nextPath !== '/' || window.history.state?.kjNav !== 'home-guard') {
-          window.history.replaceState({ kjNav: 'home-guard', page: '/' }, '', '/');
-        }
-        return;
-      }
-
-      // 4. Ignore redundant event if already sitting on the home guard entry
-      if (window.history.state?.kjNav === 'home-guard') {
-        return;
-      }
-
-      // 5. Else on homepage with no modals open, show "Exit app?" confirmation popup
-      setShowExitConfirm(true);
-    };
-    window.addEventListener('popstate', handlePopState);
-
     const unsubscribeAdminNotifs = subscribeToAdminNotifications((items) => {
       setAdminNotifications(items);
     });
@@ -593,10 +366,8 @@ export default function App() {
       if (typeof mediaQuery.removeEventListener === 'function') {
         mediaQuery.removeEventListener('change', handleDisplayModeChange);
       }
-      window.removeEventListener('pointerdown', handleFirstUserGesture);
-      window.removeEventListener('popstate', handlePopState);
     };
-  }, [ensureHomeGuard, closeModalById]);
+  }, []);
 
   useEffect(() => {
     if (activeWebsiteRoute) {
@@ -606,56 +377,6 @@ export default function App() {
     }
   }, [activeWebsiteRoute]);
 
-  // Sync modal open/close transitions with browser History API (pushState / replaceState / pop cleanup)
-  useEffect(() => {
-    if (typeof window === 'undefined' || !hasInitHistoryRef.current) return;
-    if (showExitConfirm) return;
-
-    const prevStack = pushedModalStackRef.current;
-    const prevLen = prevStack.length;
-    const nextLen = openModals.length;
-    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-
-    if (nextLen > prevLen) {
-      // One or more new modals opened -> push new history state with modal name (avoid duplicates)
-      for (let i = prevLen; i < nextLen; i++) {
-        const modalName = openModals[i];
-        window.history.pushState(
-          { kjNav: 'modal', modal: modalName, page: currentPath },
-          '',
-          currentUrl
-        );
-      }
-      pushedModalStackRef.current = [...openModals];
-    } else if (nextLen < prevLen) {
-      // Modal closed via X / button (not popstate) -> clean orphaned modal entry from history stack
-      const diff = prevLen - nextLen;
-      pushedModalStackRef.current = [...openModals];
-      if (window.history.state?.kjNav === 'modal') {
-        ignoreNextPopCountRef.current += 1;
-        window.history.go(-diff);
-        // Safety reset so a dropped synthetic popstate can never swallow a real back press
-        window.setTimeout(() => {
-          if (ignoreNextPopCountRef.current > 0) {
-            ignoreNextPopCountRef.current -= 1;
-          }
-        }, 250);
-      }
-    } else if (nextLen > 0) {
-      // Switched directly from one modal to another (same depth) -> replaceState with new modal name
-      const prevTop = prevStack[prevLen - 1];
-      const nextTop = openModals[nextLen - 1];
-      if (prevTop !== nextTop) {
-        pushedModalStackRef.current = [...openModals];
-        window.history.replaceState(
-          { kjNav: 'modal', modal: nextTop, page: currentPath },
-          '',
-          currentUrl
-        );
-      }
-    }
-  }, [openModals, currentPath, showExitConfirm]);
-
   const navigateToPage = useCallback((path: string, e?: React.MouseEvent<HTMLAnchorElement>) => {
     if (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -664,27 +385,16 @@ export default function App() {
       e.preventDefault();
     }
     const normalized = normalizeWebsitePath(path);
-    const hadOpenModal = pushedModalStackRef.current.length > 0 || window.history.state?.kjNav === 'modal';
 
     setShowProfileMenu(false);
     setShowTopRightMenu(false);
-    setShowExitConfirm(false);
     setSelectedDayInfo(null);
     setActiveWishHoliday(null);
 
     if (typeof window !== 'undefined') {
       const currentUrlPath = normalizeWebsitePath(window.location.pathname);
       if (currentUrlPath !== normalized) {
-        const nextState =
-          normalized === '/'
-            ? { kjNav: 'home-guard', page: '/' }
-            : { kjNav: 'page', page: normalized };
-        if (hadOpenModal) {
-          pushedModalStackRef.current = [];
-          window.history.replaceState(nextState, '', normalized);
-        } else {
-          window.history.pushState(nextState, '', normalized);
-        }
+        window.history.pushState({}, '', normalized);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -3579,58 +3289,14 @@ export default function App() {
         />
       )}
 
-      {/* Exit App Confirmation Popup (triggered by Back button on Home page) */}
-      {showExitConfirm && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exit-app-dialog-title"
-        >
-          <div className="fixed inset-0" onClick={handleCancelExit} />
-          <div
-            className={`relative z-10 w-full max-w-xs rounded-3xl p-5 shadow-2xl border animate-in zoom-in-95 duration-150 text-center space-y-4 ${
-              darkMode
-                ? 'bg-slate-900 border-slate-700 text-white'
-                : 'bg-white border-slate-200 text-slate-900'
-            }`}
-          >
-            <h2
-              id="exit-app-dialog-title"
-              className="text-lg font-black font-display tracking-tight"
-            >
-              Exit app?
-            </h2>
-            <p className={`text-xs leading-relaxed ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-              Do you want to leave Khasi Jaintia Calendar?
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleConfirmExit}
-                className="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm text-white shadow-sm hover:opacity-95 transition cursor-pointer"
-                style={
-                  hasCustomTheme
-                    ? { background: activeTheme.gradient, textShadow: '0 1px 2px rgba(0, 0, 0, 0.25)' }
-                    : { backgroundColor: '#dc2626' }
-                }
-              >
-                Yes, Exit
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelExit}
-                className={`py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm border transition cursor-pointer ${
-                  darkMode
-                    ? 'bg-slate-800 border-slate-600 text-white hover:bg-slate-700'
-                    : 'bg-slate-100 border-slate-300 text-slate-900 hover:bg-slate-200'
-                }`}
-              >
-                No, Stay
-              </button>
-            </div>
-          </div>
-        </div>
+      {showExitDialog && (
+        <ExitConfirmDialog
+          darkMode={darkMode}
+          hasCustomTheme={hasCustomTheme}
+          gradient={activeTheme.gradient}
+          onConfirm={confirmExit}
+          onCancel={cancelExit}
+        />
       )}
 
     </div>

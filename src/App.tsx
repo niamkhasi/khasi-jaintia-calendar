@@ -377,36 +377,42 @@ export default function App() {
     }
   }, []);
 
+  const ensureHomeGuard = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (currentPathRef.current !== '/' || openModalsRef.current.length > 0) return;
+    if (window.history.state?.kjNav === 'home-guard') return;
+    const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', url);
+  }, []);
+
   const handleCancelExit = useCallback(() => {
     setShowExitConfirm(false);
-    if (typeof window !== 'undefined') {
-      const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (window.history.state?.kjNav !== 'home-guard') {
-        window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', url);
-      }
-    }
-  }, []);
+    ensureHomeGuard();
+  }, [ensureHomeGuard]);
 
   const handleConfirmExit = useCallback(() => {
     isExitingRef.current = true;
     setShowExitConfirm(false);
     if (typeof window === 'undefined') return;
 
-    try {
-      window.history.back();
-    } catch {
-      // Ignore environments where history.back throws
-    }
+    // Do NOT call history.back() here — on TWA/PWA that navigates back to the
+    // homepage and consumes the back-button trap so the next press exits without a popup.
     try {
       window.close();
     } catch {
-      // Ignore environments that block script-initiated close
+      // Ignore environments that restrict script-initiated close
     }
 
-    setTimeout(() => {
+    // If the host browser blocks window.close() (e.g. a regular browser tab),
+    // stay on the current screen and re-arm the trap so the next Back press
+    // still shows the exit popup instead of exiting silently.
+    window.setTimeout(() => {
       isExitingRef.current = false;
-    }, 400);
-  }, []);
+      if (document.visibilityState === 'visible') {
+        ensureHomeGuard();
+      }
+    }, 250);
+  }, [ensureHomeGuard]);
 
   useEffect(() => {
     let syncTimer: any;
@@ -471,7 +477,9 @@ export default function App() {
       const initialPath = normalizeWebsitePath(window.location.pathname);
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (initialPath === '/') {
-        if (window.history.state?.kjNav !== 'home-guard') {
+        if (window.history.state?.kjNav === 'base') {
+          window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', currentUrl);
+        } else if (window.history.state?.kjNav !== 'home-guard') {
           window.history.replaceState({ kjNav: 'base', page: '/' }, '', currentUrl);
           window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', currentUrl);
         }
@@ -480,6 +488,12 @@ export default function App() {
         window.history.replaceState({ kjNav: 'page', page: initialPath }, '', currentUrl);
       }
     }
+
+    // Re-ensure home guard on first user interaction to satisfy Chrome's back-button intervention
+    const handleFirstUserGesture = () => {
+      ensureHomeGuard();
+    };
+    window.addEventListener('pointerdown', handleFirstUserGesture, { once: true, passive: true });
 
     const handlePopState = () => {
       if (isExitingRef.current) {
@@ -492,13 +506,10 @@ export default function App() {
         return;
       }
 
-      // 1. If the Exit confirmation popup is open, close it and stay with guard
+      // 1. If the Exit confirmation popup is already open, close it and re-arm guard (no duplicate popup)
       if (showExitConfirmRef.current) {
         setShowExitConfirm(false);
-        const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-        if (window.history.state?.kjNav !== 'home-guard') {
-          window.history.pushState({ kjNav: 'home-guard', page: '/' }, '', url);
-        }
+        ensureHomeGuard();
         return;
       }
 
@@ -516,13 +527,18 @@ export default function App() {
       if (currentPathRef.current !== '/') {
         setSelectedDayInfo(null);
         setCurrentPath('/');
-        if (nextPath !== '/') {
+        if (nextPath !== '/' || window.history.state?.kjNav !== 'home-guard') {
           window.history.replaceState({ kjNav: 'home-guard', page: '/' }, '', '/');
         }
         return;
       }
 
-      // 4. Else if current page is home, show "Exit app?" confirmation popup
+      // 4. Ignore redundant event if already sitting on the home guard entry
+      if (window.history.state?.kjNav === 'home-guard') {
+        return;
+      }
+
+      // 5. Else on homepage with no modals open, show "Exit app?" confirmation popup
       setShowExitConfirm(true);
     };
     window.addEventListener('popstate', handlePopState);
@@ -577,9 +593,10 @@ export default function App() {
       if (typeof mediaQuery.removeEventListener === 'function') {
         mediaQuery.removeEventListener('change', handleDisplayModeChange);
       }
+      window.removeEventListener('pointerdown', handleFirstUserGesture);
       window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [ensureHomeGuard, closeModalById]);
 
   useEffect(() => {
     if (activeWebsiteRoute) {
@@ -617,6 +634,12 @@ export default function App() {
       if (window.history.state?.kjNav === 'modal') {
         ignoreNextPopCountRef.current += 1;
         window.history.go(-diff);
+        // Safety reset so a dropped synthetic popstate can never swallow a real back press
+        window.setTimeout(() => {
+          if (ignoreNextPopCountRef.current > 0) {
+            ignoreNextPopCountRef.current -= 1;
+          }
+        }, 250);
       }
     } else if (nextLen > 0) {
       // Switched directly from one modal to another (same depth) -> replaceState with new modal name

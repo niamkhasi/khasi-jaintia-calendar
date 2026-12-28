@@ -283,6 +283,38 @@
         }
       },
       "required": ["message", "createdAt", "createdBy"]
+    },
+    "appConfigMain": {
+      "title": "App Config Main",
+      "description": "Single consolidated document holding version, all approved holidays, and deleted built-in holiday keys",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "description": "Incremented on every admin update"
+        },
+        "holidays": {
+          "type": "array",
+          "description": "Merged array of all approved/active holidays from all_holidays and custom_holidays, preserving every field",
+          "items": {
+            "type": "object"
+          }
+        },
+        "deletedHolidayKeys": {
+          "type": "array",
+          "description": "Array of deleted/hidden holiday keys",
+          "items": {
+            "type": "string"
+          }
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": ["version", "holidays", "deletedHolidayKeys"]
     }
   },
   "firestore": {
@@ -327,6 +359,12 @@
         "$ref": "#/entities/adminUser"
       },
       "description": "Restricted administrative records for managing authorization."
+    },
+    "/appConfig/{docId}": {
+      "schema": {
+        "$ref": "#/entities/appConfigMain"
+      },
+      "description": "Single public-read document (main) storing consolidated approved holidays and deletedHolidayKeys; writable only by verified administrators."
     }
   }
 }

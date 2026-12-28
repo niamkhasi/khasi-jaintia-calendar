@@ -1,4 +1,4 @@
-import { doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 
 export interface BannerItem {
@@ -210,8 +210,8 @@ export function saveBannerConfig(config: BannerConfig): void {
 }
 
 /**
- * Subscribes to real-time banner updates from Cloud Firestore.
- * Automatically pushes new banners to ALL users live without needing an app store update!
+ * Loads banner config with instant localStorage cache display, then performs ONE
+ * fresh getDoc(app_settings/banner_carousel) read when online (no onSnapshot listener).
  */
 export function subscribeToBannerConfig(
   onUpdate: (config: BannerConfig) => void
@@ -231,40 +231,30 @@ export function subscribeToBannerConfig(
     return () => {};
   }
 
-  try {
-    const bannerDocRef = doc(db, BANNER_SETTINGS_DOC_PATH, BANNER_SETTINGS_DOC_ID);
-    
-    const unsubscribe = onSnapshot(
-      bannerDocRef,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
+  let cancelled = false;
+  const bannerDocRef = doc(db, BANNER_SETTINGS_DOC_PATH, BANNER_SETTINGS_DOC_ID);
 
-        if (snapshot.exists()) {
-          const liveData = snapshot.data();
-          const cleanConfig = sanitizeBannerConfig(liveData);
-          saveBannerConfig(cleanConfig);
-          onUpdate(cleanConfig);
-        } else {
-          // If no remote doc exists yet, stay with cached/default
-          onUpdate(cached);
-        }
-      },
-      (error) => {
-        console.warn('Real-time banner listener error (fallback to local cache):', error);
-        // Fall back to local storage
-        onUpdate(getBannerConfig());
+  getDoc(bannerDocRef)
+    .then((snapshot) => {
+      if (cancelled) return;
+      if (snapshot.exists()) {
+        const liveData = snapshot.data();
+        const cleanConfig = sanitizeBannerConfig(liveData);
+        saveBannerConfig(cleanConfig);
+        onUpdate(cleanConfig);
+      } else {
+        onUpdate(cached);
       }
-    );
+    })
+    .catch((error) => {
+      if (cancelled) return;
+      console.warn('Banner getDoc error (fallback to local cache):', error);
+      onUpdate(getBannerConfig());
+    });
 
-    return unsubscribe;
-  } catch (err) {
-    console.warn('Failed to attach banner snapshot listener:', err);
-    if (!hasCached) {
-      onUpdate(cached);
-    }
-    return () => {};
-  }
+  return () => {
+    cancelled = true;
+  };
 }
 
 /**

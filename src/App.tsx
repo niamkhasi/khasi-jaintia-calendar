@@ -88,10 +88,10 @@ import {
 import {
   WebsitePageLayout,
   WebsitePageRoute,
-  WEBSITE_PAGE_META,
   isWebsiteSubPageRoute,
   normalizeWebsitePath,
 } from './components/WebsitePageLayout';
+import { getSeoForPath } from './data/seoMeta';
 import { WidgetsModal } from './components/WidgetsModal';
 import { AdminNotificationModal } from './components/AdminNotificationModal';
 import { NotificationBellModal } from './components/NotificationBellModal';
@@ -122,7 +122,7 @@ import {
   subscribeToAutoNotificationSettings,
 } from './services/notificationService';
 
-const DEFAULT_DOCUMENT_TITLE = 'Khasi Jaintia Calendar - 8 Sngi Iew | By Ieij Iala Ka Jong';
+// Main App Component
 
 function detectIsApp(): boolean {
   if (typeof window === 'undefined') return false;
@@ -370,12 +370,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (activeWebsiteRoute) {
-      document.title = WEBSITE_PAGE_META[activeWebsiteRoute].title;
-    } else {
-      document.title = DEFAULT_DOCUMENT_TITLE;
+    const seo = getSeoForPath(currentPath);
+    document.title = seo.title;
+
+    const setMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    setMeta('name', 'description', seo.description);
+    setMeta('name', 'robots', seo.robots);
+    setMeta('property', 'og:title', seo.title);
+    setMeta('property', 'og:description', seo.description);
+    setMeta('property', 'og:url', seo.canonical);
+    setMeta('name', 'twitter:title', seo.title);
+    setMeta('name', 'twitter:description', seo.description);
+
+    let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
     }
-  }, [activeWebsiteRoute]);
+    canonicalEl.setAttribute('href', seo.canonical);
+  }, [currentPath]);
 
   const navigateToPage = useCallback((path: string, e?: React.MouseEvent<HTMLAnchorElement>) => {
     if (e) {

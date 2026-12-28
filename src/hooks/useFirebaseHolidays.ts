@@ -1,18 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
-import { 
-  collection, 
-  onSnapshot, 
-  doc, 
-  setDoc, 
-  deleteDoc,
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  collection,
+  onSnapshot,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
   query,
-  getDocsFromServer
+  where,
 } from 'firebase/firestore';
-import { 
-  signInWithPopup, 
-  signOut, 
-  onAuthStateChanged, 
-  User 
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  User,
 } from 'firebase/auth';
 import { db, auth, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { Holiday, HolidayCategory, AllHolidayItem, HolidayReport } from '../types/calendar';
@@ -20,14 +21,24 @@ import { billingClient } from '../services/billingClient';
 import { holidayApprovalService, NOTIFICATIONS_UPDATED_EVENT } from '../services/holidayApprovalService';
 import { useOnlineStatus } from './useOnlineStatus';
 import { FIXED_HOLIDAYS, ALL_2026_TEMPLATES, getFixedOverrideId, getHolidaysForYear } from '../data/khasiCalendarData';
+import {
+  AppConfigHolidayRecord,
+  AppConfigMain,
+  fetchAppConfigMain,
+  fetchLegacyHolidayCollections,
+  getCachedAppConfig,
+  mergeAndSortHolidays,
+  migrateLegacyCollectionsToAppConfig,
+  saveCachedAppConfig,
+  splitAppConfigHolidays,
+  updateAppConfigTransaction,
+} from '../services/appConfigService';
 
 export const ADMIN_EMAILS = ['muniphawa@gmail.com', 'niamkhasi@gmail.com'];
 export const SUPPORT_PHONE = '+919366360357';
 export const SUPPORT_EMAIL = 'muniphawa@gmail.com';
 
 const ALL_HOLIDAYS_COLLECTION = 'all_holidays';
-const CUSTOM_HOLIDAYS_COLLECTION = 'custom_holidays';
-const DELETED_HOLIDAYS_COLLECTION = 'deleted_holidays';
 const REPORTS_COLLECTION = 'reports';
 export const LOCAL_STORAGE_ALL_HOLIDAYS = 'kj_all_holidays_local';
 export const LOCAL_STORAGE_CUSTOM_HOLIDAYS = 'kj_custom_holidays_local';
@@ -53,20 +64,64 @@ function writePendingPaidHolidays(items: AllHolidayItem[]) {
   }
 }
 
-function mergeServerAndPendingHolidays(serverList: AllHolidayItem[]): AllHolidayItem[] {
-  const pending = readPendingPaidHolidays();
-  if (pending.length === 0) return serverList;
-  const serverIds = new Set(serverList.map((item) => item.id));
-  const unsynced = pending.filter((item) => !serverIds.has(item.id));
-  if (unsynced.length !== pending.length) {
-    writePendingPaidHolidays(unsynced);
+function mergePendingWithApproved(
+  approvedPaid: AllHolidayItem[],
+  pendingPaid: AllHolidayItem[]
+): AllHolidayItem[] {
+  const localPending = readPendingPaidHolidays();
+  const byId = new Map<string, AllHolidayItem>();
+
+  for (const item of approvedPaid) {
+    byId.set(item.id, item);
   }
-  return [...unsynced, ...serverList];
+  for (const item of pendingPaid) {
+    // Keep approved version visible publicly; admin queue tracks pending items separately too.
+    if (!byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  }
+  for (const item of localPending) {
+    if (!byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values());
 }
 
+function persistLegacyCaches(
+  paidItems: AllHolidayItem[],
+  customItems: Holiday[],
+  deletedKeys: string[],
+  timestamp?: string
+) {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(paidItems));
+    localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(customItems));
+    localStorage.setItem(LOCAL_STORAGE_DELETED_HOLIDAYS, JSON.stringify(deletedKeys));
+    if (timestamp) {
+      localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function useFirebaseHolidays() {
+  const [rawConfigHolidays, setRawConfigHolidays] = useState<AppConfigHolidayRecord[]>(() => {
+    const cached = getCachedAppConfig();
+    return cached ? cached.holidays : [];
+  });
+
+  const [configVersion, setConfigVersion] = useState<number>(() => {
+    const cached = getCachedAppConfig();
+    return cached ? cached.version : 0;
+  });
+
   const [customHolidays, setCustomHolidays] = useState<Holiday[]>(() => {
+    const cached = getCachedAppConfig();
+    if (cached) {
+      return splitAppConfigHolidays(cached.holidays).customItems;
+    }
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS);
       return saved ? JSON.parse(saved) : [];
@@ -76,6 +131,10 @@ export function useFirebaseHolidays() {
   });
 
   const [allPaidHolidays, setAllPaidHolidays] = useState<AllHolidayItem[]>(() => {
+    const cached = getCachedAppConfig();
+    if (cached) {
+      return splitAppConfigHolidays(cached.holidays).paidItems;
+    }
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
       return saved ? JSON.parse(saved) : [];
@@ -84,7 +143,13 @@ export function useFirebaseHolidays() {
     }
   });
 
+  const [pendingSubmissions, setPendingSubmissions] = useState<AllHolidayItem[]>([]);
+
   const [deletedHolidayKeys, setDeletedHolidayKeys] = useState<string[]>(() => {
+    const cached = getCachedAppConfig();
+    if (cached) {
+      return cached.deletedHolidayKeys;
+    }
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_DELETED_HOLIDAYS);
       return saved ? JSON.parse(saved) : [];
@@ -104,16 +169,19 @@ export function useFirebaseHolidays() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [reports, setReports] = useState<HolidayReport[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const appConfigLoadedRef = useRef<boolean>(false);
+  const appConfigNeedsMigrationRef = useRef<boolean>(false);
+  const migrationRunningRef = useRef<boolean>(false);
 
   const isOnline = useOnlineStatus();
 
-  // If offline or already cached in localStorage, show immediately without blocking
   const [loading, setLoading] = useState<boolean>(() => {
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-      const hasAll = !!localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
-      const hasCustom = !!localStorage.getItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS);
-      return !(hasAll || hasCustom);
+      const hasConfig = Boolean(getCachedAppConfig());
+      const hasAll = Boolean(localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS));
+      const hasCustom = Boolean(localStorage.getItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS));
+      return !(hasConfig || hasAll || hasCustom);
     } catch {
       return false;
     }
@@ -128,44 +196,37 @@ export function useFirebaseHolidays() {
     return () => unsubscribe();
   }, []);
 
-  // Check admin status: muniphawa@gmail.com (and niamkhasi@gmail.com)
-  const isAdmin = !!(
+  const isAdmin = Boolean(
     currentUser?.email &&
-    ADMIN_EMAILS.some(email => email.toLowerCase() === currentUser.email?.toLowerCase())
+      ADMIN_EMAILS.some((email) => email.toLowerCase() === currentUser.email?.toLowerCase())
   );
 
-  // Holiday Approval System notification count
   const [pendingNotificationsCount, setPendingNotificationsCount] = useState<number>(() => {
     return holidayApprovalService.getPendingCount();
   });
 
-  useEffect(() => {
-    const handleNotifs = () => {
-      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-    };
-    const handleHolidays = () => {
-      try {
-        const raw = localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
-        if (raw) {
-          setAllPaidHolidays(JSON.parse(raw));
-        }
-        const rawCustom = localStorage.getItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS);
-        if (rawCustom) {
-          setCustomHolidays(JSON.parse(rawCustom));
-        }
-      } catch {
-        // ignore
-      }
-    };
-    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotifs);
-    window.addEventListener('kj_holidays_updated', handleHolidays);
-    return () => {
-      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotifs);
-      window.removeEventListener('kj_holidays_updated', handleHolidays);
-    };
-  }, []);
+  const applyAppConfig = useCallback(
+    (config: AppConfigMain, extraPending: AllHolidayItem[] = []) => {
+      const { paidItems, customItems } = splitAppConfigHolidays(config.holidays);
+      const mergedPaid = mergePendingWithApproved(paidItems, extraPending);
+      const timestamp = new Date().toISOString();
 
-  // Flush any offline-created holidays to Firestore when online
+      setRawConfigHolidays(config.holidays);
+      setConfigVersion(config.version);
+      setCustomHolidays(customItems);
+      setAllPaidHolidays(mergedPaid);
+      setDeletedHolidayKeys(config.deletedHolidayKeys);
+      setLastSyncedTime(timestamp);
+
+      saveCachedAppConfig(config);
+      persistLegacyCaches(mergedPaid, customItems, config.deletedHolidayKeys, timestamp);
+      holidayApprovalService.syncWithHolidaysList(mergedPaid);
+      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
+    },
+    []
+  );
+
+  // Flush any offline-created user submissions to all_holidays when back online
   const flushPendingHolidays = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     const pending = readPendingPaidHolidays();
@@ -174,7 +235,10 @@ export function useFirebaseHolidays() {
     const remaining: AllHolidayItem[] = [];
     for (const item of pending) {
       try {
-        await setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, item.id), item);
+        await setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, item.id), {
+          ...item,
+          status: 'pending',
+        });
       } catch {
         remaining.push(item);
       }
@@ -182,128 +246,197 @@ export function useFirebaseHolidays() {
     writePendingPaidHolidays(remaining);
   }, []);
 
-  // 1. Listen to all_holidays collection ONLY when online; never overwrite localStorage with cache/errors
-  useEffect(() => {
-    // Sync approval service with initial localStorage data immediately
+  // Admin-only query: reads ONLY pending submissions from all_holidays
+  const fetchAdminPendingSubmissions = useCallback(async () => {
+    if (!isAdmin || !isOnline) return [];
     try {
-      const localData = localStorage.getItem(LOCAL_STORAGE_ALL_HOLIDAYS);
-      if (localData) {
-        const parsed = JSON.parse(localData);
-        holidayApprovalService.syncWithHolidaysList(parsed);
-        setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-      }
-    } catch {
-      // ignore
+      const q = query(
+        collection(db, ALL_HOLIDAYS_COLLECTION),
+        where('status', '==', 'pending')
+      );
+      const snap = await getDocs(q);
+      const list: AllHolidayItem[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          ...(data as Omit<AllHolidayItem, 'id'>),
+          id: d.id,
+          title: data.title,
+          date: data.date,
+          type: data.type || 'temp',
+          category: data.category,
+          userEmail: data.userEmail || '',
+          userId: data.userId || '',
+          createdAt: data.createdAt || '',
+          status: 'pending',
+        };
+      });
+      setPendingSubmissions(list);
+      // Authoritative server pending query: ensure new submissions AND re-edited approved holidays appear as 'pending' for admin
+      list.forEach((item) => {
+        holidayApprovalService.addNotification({
+          holidayId: item.id,
+          holidayTitle: item.title,
+          date: item.date,
+          type: item.type,
+          userName: item.userName || item.userEmail.split('@')[0],
+          userEmail: item.userEmail,
+          userPhoto: item.userPhoto,
+          userId: item.userId,
+          description: item.wish || item.wishKhasi || '',
+          submittedAt: (item as AllHolidayItem & { updatedAt?: string }).updatedAt || item.createdAt || new Date().toISOString(),
+        });
+      });
+      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
+      return list;
+    } catch (err) {
+      console.warn('Error fetching admin pending submissions:', err);
+      return [];
     }
+  }, [isAdmin, isOnline]);
 
+  useEffect(() => {
+    const handleNotifs = () => {
+      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
+    };
+    const handleHolidays = () => {
+      const cached = getCachedAppConfig();
+      if (cached) {
+        const { paidItems, customItems } = splitAppConfigHolidays(cached.holidays);
+        setRawConfigHolidays(cached.holidays);
+        setConfigVersion(cached.version);
+        setCustomHolidays(customItems);
+        setAllPaidHolidays(mergePendingWithApproved(paidItems, pendingSubmissions));
+        setDeletedHolidayKeys(cached.deletedHolidayKeys);
+      }
+    };
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotifs);
+    window.addEventListener('kj_holidays_updated', handleHolidays);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotifs);
+      window.removeEventListener('kj_holidays_updated', handleHolidays);
+    };
+  }, [pendingSubmissions]);
+
+  // SINGLE READ ON APP OPEN: getDoc(appConfig/main). No onSnapshot, no getDocs for normal users.
+  useEffect(() => {
     if (!isOnline) {
       setLoading(false);
       return;
     }
 
-    flushPendingHolidays();
+    let cancelled = false;
 
-    const colRef = collection(db, ALL_HOLIDAYS_COLLECTION);
-    const q = query(colRef);
+    const loadAppConfig = async () => {
+      try {
+        await flushPendingHolidays();
+        const remote = await fetchAppConfigMain();
+        if (cancelled) return;
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        // Only update localStorage when genuine server data arrives (never from empty offline cache)
-        if (snapshot.metadata.fromCache) return;
-
-        const serverList: AllHolidayItem[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: data.title,
-            date: data.date,
-            type: data.type || 'temp',
-            category: data.category,
-            userEmail: data.userEmail || '',
-            userId: data.userId || '',
-            createdAt: data.createdAt || '',
-            status: data.status || 'active',
-            expiryDate: data.expiryDate,
-            orderId: data.orderId,
-            wish: data.wish,
-            wishKhasi: data.wishKhasi,
-            wishEnglish: data.wishEnglish
-          };
-        });
-
-        const mergedList = mergeServerAndPendingHolidays(serverList);
-        setAllPaidHolidays(mergedList);
-        holidayApprovalService.syncWithHolidaysList(mergedList);
-        setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-        const timestamp = new Date().toISOString();
-        try {
-          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(mergedList));
-          localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
-          setLastSyncedTime(timestamp);
-        } catch {
-          // ignore
+        if (remote) {
+          appConfigLoadedRef.current = true;
+          appConfigNeedsMigrationRef.current = false;
+          applyAppConfig(remote);
+          setLoading(false);
+          return;
         }
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('Offline or error reading all_holidays (preserving localStorage cache):', err);
-        setError(err.message);
-        setLoading(false);
+
+        // appConfig/main is missing or lacks holidays array
+        appConfigNeedsMigrationRef.current = true;
+
+        // If NOT admin, use temporary fallback read so the app does not break before admin migration
+        console.warn('appConfig/main missing — using temporary legacy read fallback until admin migration runs.');
+        const legacy = await fetchLegacyHolidayCollections();
+        if (cancelled) return;
+        const tempConfig: AppConfigMain = {
+          version: 0,
+          holidays: legacy.holidays,
+          deletedHolidayKeys: legacy.deletedHolidayKeys,
+        };
+        applyAppConfig(tempConfig);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('Error reading appConfig/main (preserving localStorage cache):', err);
+        setError(message);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    );
+    };
 
-    return () => unsubscribe();
-  }, [isOnline, flushPendingHolidays]);
+    loadAppConfig();
 
-  // 2. Listen to custom_holidays collection ONLY when online; never overwrite localStorage with cache/errors
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline, flushPendingHolidays, applyAppConfig]);
+
+  // Admin-only: run one-time migration if appConfig/main is missing, and fetch pending queue.
   useEffect(() => {
-    if (!isOnline) return;
+    if (!isAdmin || !isOnline) {
+      if (!isAdmin) setPendingSubmissions([]);
+      return;
+    }
 
-    const colRef = collection(db, CUSTOM_HOLIDAYS_COLLECTION);
+    let cancelled = false;
 
-    const unsubscribe = onSnapshot(
-      colRef,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
-
-        const list: Holiday[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            name: data.name,
-            khasiName: data.khasiName || data.name,
-            day: Number(data.day),
-            month: Number(data.month),
-            year: Number(data.year || 0),
-            isFixed: data.year === 0 || data.isFixed === true,
-            type: data.type || 'cultural',
-            description: data.description || '',
-            wishKhasi: data.wishKhasi || '',
-            wishEnglish: data.wishEnglish || '',
-          };
-        });
-        setCustomHolidays(list);
-        const timestamp = new Date().toISOString();
+    const runAdminInit = async () => {
+      if (appConfigNeedsMigrationRef.current && !migrationRunningRef.current) {
+        migrationRunningRef.current = true;
         try {
-          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(list));
-          localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
-          setLastSyncedTime(timestamp);
-        } catch {
-          // ignore
+          const migrated = await migrateLegacyCollectionsToAppConfig();
+          if (!cancelled) {
+            appConfigNeedsMigrationRef.current = false;
+            appConfigLoadedRef.current = true;
+            applyAppConfig(migrated);
+          }
+        } catch (err) {
+          console.error('Admin migration to appConfig/main failed:', err);
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : String(err));
+          }
+        } finally {
+          migrationRunningRef.current = false;
         }
-      },
-      (err) => {
-        console.warn('Error fetching custom_holidays (preserving localStorage cache):', err);
+      } else if (!appConfigLoadedRef.current && !migrationRunningRef.current) {
+        const remote = await fetchAppConfigMain().catch(() => null);
+        if (!cancelled && !remote) {
+          migrationRunningRef.current = true;
+          try {
+            const migrated = await migrateLegacyCollectionsToAppConfig();
+            if (!cancelled) {
+              appConfigNeedsMigrationRef.current = false;
+              appConfigLoadedRef.current = true;
+              applyAppConfig(migrated);
+            }
+          } catch (err) {
+            console.error('Admin migration to appConfig/main failed:', err);
+            if (!cancelled) {
+              setError(err instanceof Error ? err.message : String(err));
+            }
+          } finally {
+            migrationRunningRef.current = false;
+          }
+        }
       }
-    );
 
-    return () => unsubscribe();
-  }, [isOnline]);
+      if (!cancelled) {
+        const pending = await fetchAdminPendingSubmissions();
+        if (!cancelled && pending.length > 0) {
+          setAllPaidHolidays((prev) => mergePendingWithApproved(prev, pending));
+        }
+      }
+    };
 
-  // Active sync function: downloads fresh server collections when online and updates localStorage
+    runAdminInit();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, isOnline, applyAppConfig, fetchAdminPendingSubmissions]);
+
+  // Manual / reconnect sync: single getDoc(appConfig/main) only (no old collection reads)
   const syncWithFirebase = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return;
@@ -311,150 +444,37 @@ export function useFirebaseHolidays() {
     setIsSyncing(true);
     try {
       await flushPendingHolidays();
-
-      const allRef = collection(db, ALL_HOLIDAYS_COLLECTION);
-      const customRef = collection(db, CUSTOM_HOLIDAYS_COLLECTION);
-      const delRef = collection(db, DELETED_HOLIDAYS_COLLECTION);
-
-      const [allSnap, customSnap, delSnap] = await Promise.all([
-        getDocsFromServer(allRef).catch(() => null),
-        getDocsFromServer(customRef).catch(() => null),
-        getDocsFromServer(delRef).catch(() => null)
-      ]);
-
-      if (allSnap && !allSnap.metadata.fromCache) {
-        const serverList: AllHolidayItem[] = allSnap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: data.title,
-            date: data.date,
-            type: data.type || 'temp',
-            category: data.category,
-            userEmail: data.userEmail || '',
-            userId: data.userId || '',
-            createdAt: data.createdAt || '',
-            status: data.status || 'active',
-            expiryDate: data.expiryDate,
-            orderId: data.orderId,
-            wish: data.wish,
-            wishKhasi: data.wishKhasi,
-            wishEnglish: data.wishEnglish
-          };
-        });
-        const mergedList = mergeServerAndPendingHolidays(serverList);
-        setAllPaidHolidays(mergedList);
-        holidayApprovalService.syncWithHolidaysList(mergedList);
-        setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-        try {
-          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(mergedList));
-        } catch {}
-      }
-
-      if (customSnap && !customSnap.metadata.fromCache) {
-        const list: Holiday[] = customSnap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            name: data.name,
-            khasiName: data.khasiName || data.name,
-            day: Number(data.day),
-            month: Number(data.month),
-            year: Number(data.year || 0),
-            isFixed: data.year === 0 || data.isFixed === true,
-            type: data.type || 'cultural',
-            description: data.description || '',
-            wishKhasi: data.wishKhasi || '',
-            wishEnglish: data.wishEnglish || '',
-          };
-        });
-        setCustomHolidays(list);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(list));
-        } catch {}
-      }
-
-      if (delSnap && !delSnap.metadata.fromCache) {
-        const keys: string[] = [];
-        delSnap.docs.forEach((d) => {
-          keys.push(d.id);
-          const data = d.data();
-          if (data.holidayId) keys.push(data.holidayId);
-          if (data.holidayName) keys.push(String(data.holidayName).toLowerCase());
-        });
-        const unique = Array.from(new Set(keys.filter(Boolean)));
-        setDeletedHolidayKeys(unique);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_DELETED_HOLIDAYS, JSON.stringify(unique));
-        } catch {}
-      }
-
-      if (allSnap || customSnap || delSnap) {
-        const timestamp = new Date().toISOString();
-        try {
-          localStorage.setItem(LOCAL_STORAGE_LAST_SYNCED, timestamp);
-          setLastSyncedTime(timestamp);
-        } catch {}
-
-        window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp } }));
+      const remote = await fetchAppConfigMain();
+      const pending = isAdmin ? await fetchAdminPendingSubmissions() : [];
+      if (remote) {
+        appConfigLoadedRef.current = true;
+        appConfigNeedsMigrationRef.current = false;
+        applyAppConfig(remote, pending);
+        window.dispatchEvent(
+          new CustomEvent('kj_holidays_synced', { detail: { timestamp: new Date().toISOString() } })
+        );
       }
     } catch (e) {
-      console.warn('Sync with Firebase encountered an issue (local cache preserved):', e);
+      console.warn('Sync with appConfig/main failed (local cache preserved):', e);
     } finally {
       setIsSyncing(false);
     }
-  }, [flushPendingHolidays]);
+  }, [flushPendingHolidays, isAdmin, fetchAdminPendingSubmissions, applyAppConfig]);
 
-  // Auto-sync whenever internet comes back online
+  // Reconnect refreshes appConfig/main with 1 read only (no old collection listeners/reads)
   useEffect(() => {
     const handleReconnected = () => {
       syncWithFirebase();
     };
-
     window.addEventListener('online', handleReconnected);
     window.addEventListener('kj_network_reconnected', handleReconnected);
-
     return () => {
       window.removeEventListener('online', handleReconnected);
       window.removeEventListener('kj_network_reconnected', handleReconnected);
     };
   }, [syncWithFirebase]);
 
-
-  // 3. Listen to deleted_holidays collection ONLY when online
-  useEffect(() => {
-    if (!isOnline) return;
-
-    const colRef = collection(db, DELETED_HOLIDAYS_COLLECTION);
-    const unsubscribe = onSnapshot(
-      colRef,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
-
-        const keys: string[] = [];
-        snapshot.docs.forEach((d) => {
-          keys.push(d.id);
-          const data = d.data();
-          if (data.holidayId) keys.push(data.holidayId);
-          if (data.holidayName) keys.push(String(data.holidayName).toLowerCase());
-        });
-        const unique = Array.from(new Set(keys.filter(Boolean)));
-        setDeletedHolidayKeys(unique);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_DELETED_HOLIDAYS, JSON.stringify(unique));
-        } catch {
-          // ignore
-        }
-      },
-      (err) => {
-        console.warn('Error fetching deleted_holidays (preserving local cache):', err);
-      }
-    );
-    return () => unsubscribe();
-  }, [isOnline]);
-
-  // 4. Listen to reports if admin and online
+  // Separate admin-only listener for reports collection (normal users NEVER read reports)
   useEffect(() => {
     if (!isAdmin || !isOnline) {
       if (!isAdmin) setReports([]);
@@ -466,7 +486,7 @@ export function useFirebaseHolidays() {
       (snapshot) => {
         const list: HolidayReport[] = snapshot.docs.map((d) => ({
           id: d.id,
-          ...(d.data() as Omit<HolidayReport, 'id'>)
+          ...(d.data() as Omit<HolidayReport, 'id'>),
         }));
         setReports(list);
       },
@@ -477,31 +497,34 @@ export function useFirebaseHolidays() {
     return () => unsubscribe();
   }, [isAdmin, isOnline]);
 
-  // Convert all_holidays items into Holiday objects for the calendar & holidays list:
-  // - Strictly show ONLY admin-approved / active holidays (pending user submissions wait for admin approval)
-  // - For 'temp' holidays: year is set specifically to chosen year 'y' (shows ONLY in that chosen year)
-  // - For 'perm' holidays: year is 0 (repeats every year from 2025 to 2100)
+  // Convert approved all_holidays records in appConfig/main into Holiday objects for calendar
   const activePaidHolidaysAsCalendarHolidays: Holiday[] = allPaidHolidays
     .filter((item) => item.status === 'active' || item.status === 'approved')
     .map((item) => {
-      // Date is in YYYY-MM-DD format
-      let y = 0, m = 0, d = 1;
+      let y = 0,
+        m = 0,
+        d = 1;
       if (item.date && item.date.includes('-')) {
         const parts = item.date.split('-');
         y = parseInt(parts[0], 10) || 0;
-        m = (parseInt(parts[1], 10) || 1) - 1; // 0-indexed month
+        m = (parseInt(parts[1], 10) || 1) - 1;
         d = parseInt(parts[2], 10) || 1;
       }
 
       const isTemp = item.type === 'temp';
       const isSoulDay = item.title.toLowerCase().includes('soul');
       const isAdminHoliday = Boolean(
-        item.userEmail && ADMIN_EMAILS.some(a => a.toLowerCase() === item.userEmail.toLowerCase())
+        item.userEmail && ADMIN_EMAILS.some((a) => a.toLowerCase() === item.userEmail.toLowerCase())
       );
-      const validCategories: HolidayCategory[] = ['cultural', 'state', 'religious', 'national', 'international'];
-      const chosenCategory = item.category && validCategories.includes(item.category)
-        ? item.category
-        : undefined;
+      const validCategories: HolidayCategory[] = [
+        'cultural',
+        'state',
+        'religious',
+        'national',
+        'international',
+      ];
+      const chosenCategory =
+        item.category && validCategories.includes(item.category) ? item.category : undefined;
 
       return {
         id: item.id,
@@ -509,72 +532,61 @@ export function useFirebaseHolidays() {
         khasiName: isSoulDay ? "Ka Sngi ki Mynsiem Ba La Iap (All Souls' Day)" : item.title,
         day: d,
         month: m,
-        // If permanent: year is 0 (repeats every year from 2025 to 2100)
-        // If temporary: year is the chosen year 'y' (shows ONLY in that chosen year)
-        year: isSoulDay ? 0 : (isTemp ? y : 0),
+        year: isSoulDay ? 0 : isTemp ? y : 0,
         isFixed: isSoulDay || !isTemp,
-        type: isSoulDay ? 'religious' : (chosenCategory || (isAdminHoliday ? 'cultural' : 'user_paid')),
-        badge: isSoulDay ? undefined : (isTemp ? '1Y' : '∞'),
+        type: isSoulDay ? 'religious' : chosenCategory || (isAdminHoliday ? 'cultural' : 'user_paid'),
+        badge: isSoulDay ? undefined : isTemp ? '1Y' : '∞',
         description: isSoulDay
           ? "Ka Sngi Kynmaw ia ki Ba la Iap (All Souls' Day) is observed across Meghalaya to remember, honor, and pray for departed souls and loved ones, visiting cemeteries and lighting candles."
-          : (isTemp ? `Temporary Holiday (Appears in ${y} only)` : `Permanent Holiday (Repeats every year)`),
-        userEmail: (isSoulDay || isAdminHoliday) ? undefined : item.userEmail,
+          : isTemp
+            ? `Temporary Holiday (Appears in ${y} only)`
+            : 'Permanent Holiday (Repeats every year)',
+        userEmail: isSoulDay || isAdminHoliday ? undefined : item.userEmail,
         userId: item.userId,
         createdAt: item.createdAt,
         isUserPaid: !(isSoulDay || isAdminHoliday),
         expiryDate: item.expiryDate,
-        wishKhasi: isSoulDay 
-          ? "Ka jingduwai bad jingkynmaw ieit ia baroh ki mynsiem kiba la dep leit noh ha kane ka Sngi All Souls!" 
-          : (item.wishKhasi || item.wish || `Khublei ${item.title} ba suk ba kmen ia phi baroh!`),
-        wishEnglish: isSoulDay 
-          ? "May the cherished memories and peaceful prayers for our departed loved ones bring eternal comfort, hope, and solace on All Souls' Day." 
-          : (item.wishEnglish
-              ? item.wishEnglish
-              : (item.wishKhasi || item.wish)
-                ? undefined
-                : `Wishing you and your family a peaceful, joyous, and blessed ${item.title}!`)
+        wishKhasi: isSoulDay
+          ? 'Ka jingduwai bad jingkynmaw ieit ia baroh ki mynsiem kiba la dep leit noh ha kane ka Sngi All Souls!'
+          : item.wishKhasi || item.wish || `Khublei ${item.title} ba suk ba kmen ia phi baroh!`,
+        wishEnglish: isSoulDay
+          ? "May the cherished memories and peaceful prayers for our departed loved ones bring eternal comfort, hope, and solace on All Souls' Day."
+          : item.wishEnglish
+            ? item.wishEnglish
+            : item.wishKhasi || item.wish
+              ? undefined
+              : `Wishing you and your family a peaceful, joyous, and blessed ${item.title}!`,
       };
     });
 
-  // Combine custom admin holidays and active paid holidays, omitting any deleted ones
-  const combinedHolidays: Holiday[] = [
-    ...customHolidays,
-    ...activePaidHolidaysAsCalendarHolidays
-  ].filter(h => {
-    const lowerName = h.name.trim().toLowerCase();
-    const lowerId = h.id.trim().toLowerCase();
-    return !deletedHolidayKeys.some(k => {
-      const lowerKey = k.trim().toLowerCase();
-      return lowerKey === lowerId || lowerKey === lowerName;
-    });
-  });
+  const combinedHolidays: Holiday[] = [...customHolidays, ...activePaidHolidaysAsCalendarHolidays].filter(
+    (h) => {
+      const lowerName = h.name.trim().toLowerCase();
+      const lowerId = h.id.trim().toLowerCase();
+      return !deletedHolidayKeys.some((k) => {
+        const lowerKey = k.trim().toLowerCase();
+        return lowerKey === lowerId || lowerKey === lowerName;
+      });
+    }
+  );
 
   const loginWithGoogle = async () => {
-    try {
-      const res = await signInWithPopup(auth, googleProvider);
-      return res.user;
-    } catch (err: unknown) {
-      console.error('Google Sign In failed:', err);
-      throw err;
-    }
+    const res = await signInWithPopup(auth, googleProvider);
+    return res.user;
   };
 
   const logout = async () => {
-    try {
-      await signOut(auth);
-    } catch (err: unknown) {
-      console.error('Sign Out failed:', err);
-    }
+    await signOut(auth);
   };
 
   /**
-   * Save holiday to Firestore collection "all_holidays"
-   * Fields: title, date, type(temp/perm), userEmail, createdAt, status="active", expiryDate (for temp: date+1year)
-   * If user is admin (muniphawa@gmail.com / niamkhasi@gmail.com), free lifetime addition without slot deduction!
+   * Add a paid/community or admin holiday:
+   * - Admin: writes directly into appConfig/main holidays array via runTransaction (version+1). No new doc in all_holidays.
+   * - Normal user: writes pending submission into all_holidays/<docId> with status 'pending'. NEVER writes appConfig/main.
    */
-  const addPaidHoliday = async (params: {
+  const addPaidHoliday = async (data: {
     title: string;
-    date: string; // YYYY-MM-DD
+    date: string;
     type: 'temp' | 'perm';
     category?: HolidayCategory;
     orderId?: string;
@@ -582,37 +594,25 @@ export function useFirebaseHolidays() {
     wishKhasi?: string;
     wishEnglish?: string;
   }) => {
-    const userEmail = currentUser?.email || 'user@khasicalendar.org';
-    const userId = currentUser?.uid || 'guest-user';
-    const userName = currentUser?.displayName || userEmail.split('@')[0];
+    const { title, date, type, category, orderId, wish, wishKhasi, wishEnglish } = data;
+    const docId = `paid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-    const { title, date, type, category, orderId, wish, wishKhasi, wishEnglish } = params;
-    if (!title.trim() || !date) {
-      throw new Error('Please enter a valid title and date.');
-    }
-
-    // Admins have lifetime free addition without slot requirements or deduction
-    let slotDeducted = false;
-    if (!isAdmin && currentUser) {
-      slotDeducted = billingClient.decrementSlot(type);
-    }
-
-    // Temporary holidays have no validity cutoff: they show for the entire chosen year only
     let expiryDate = 'forever';
-    if (type === 'temp') {
-      const [y] = date.split('-');
-      expiryDate = `${y} Only`;
+    if (type === 'temp' && date && date.includes('-')) {
+      const parts = date.split('-');
+      const y = parseInt(parts[0], 10);
+      const m = parts[1];
+      const d = parts[2];
+      expiryDate = `${y + 1}-${m}-${d}`;
     }
 
-    const docId = `hol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, docId);
-
+    const userEmail = currentUser?.email || 'guest@user.com';
+    const userName = currentUser?.displayName || userEmail.split('@')[0];
+    const userId = currentUser?.uid || '';
     const trimmedWish = wish?.trim() || '';
     const trimmedWishKhasi = wishKhasi?.trim() || trimmedWish;
     const trimmedWishEnglish = wishEnglish?.trim() || '';
-
-    // Admin additions go live immediately; user submissions wait for admin approval
-    const initialStatus = isAdmin ? 'active' : 'pending';
+    const now = new Date().toISOString();
 
     const newRecord: AllHolidayItem = {
       id: docId,
@@ -624,68 +624,79 @@ export function useFirebaseHolidays() {
       userName,
       userPhoto: currentUser?.photoURL || undefined,
       userId,
-      createdAt: new Date().toISOString(),
-      status: initialStatus,
+      createdAt: now,
+      status: isAdmin ? 'active' : 'pending',
       expiryDate,
       orderId: orderId || (isAdmin ? 'ADMIN-FREE-LIFETIME' : billingClient.getLastOrderId()),
       ...(trimmedWish ? { wish: trimmedWish } : {}),
       ...(trimmedWishKhasi ? { wishKhasi: trimmedWishKhasi } : {}),
-      ...(trimmedWishEnglish ? { wishEnglish: trimmedWishEnglish } : {})
+      ...(trimmedWishEnglish ? { wishEnglish: trimmedWishEnglish } : {}),
     };
 
-    // 1. Instantly update local state cache and localStorage so Calendar & Holidays list auto-update with ZERO delay
-    setAllPaidHolidays(prev => {
-      const updatedList = [newRecord, ...prev.filter(h => h.id !== docId)];
+    if (isAdmin) {
+      // Admin writes straight to appConfig/main via runTransaction (no new doc in all_holidays)
+      const recordForConfig: AppConfigHolidayRecord = {
+        ...newRecord,
+        source: 'all_holidays',
+        updatedAt: now,
+      };
       try {
-        localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updatedList));
-      } catch {}
-      return updatedList;
+        const updated = await updateAppConfigTransaction((current) => ({
+          holidays: mergeAndSortHolidays([recordForConfig, ...current.holidays]),
+        }));
+        applyAppConfig(updated, pendingSubmissions);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
+          window.dispatchEvent(new CustomEvent('kj_holidays_synced'));
+        }
+        return newRecord;
+      } catch (err: unknown) {
+        handleFirestoreError(err, OperationType.WRITE, 'appConfig/main');
+        throw err;
+      }
+    }
+
+    // Normal user: save as 'pending' in all_holidays only (never writes appConfig/main)
+    holidayApprovalService.addNotification({
+      holidayId: docId,
+      holidayTitle: title.trim(),
+      date,
+      type,
+      userName,
+      userEmail,
+      userPhoto: currentUser?.photoURL || undefined,
+      userId,
+      description: trimmedWish || undefined,
+      submittedAt: now,
     });
+    setPendingNotificationsCount(holidayApprovalService.getPendingCount());
 
-    // 2. Dispatch events for real-time listeners across modals
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
-      window.dispatchEvent(new CustomEvent('kj_holidays_synced'));
-    }
-
-    // 3. Create admin notification if normal user
-    if (!isAdmin) {
-      holidayApprovalService.addNotification({
-        holidayId: docId,
-        holidayTitle: title.trim(),
-        date,
-        type,
-        userName,
-        userEmail,
-        userPhoto: currentUser?.photoURL || undefined,
-        userId,
-        description: trimmedWish || undefined,
-        submittedAt: newRecord.createdAt
-      });
-      setPendingNotificationsCount(holidayApprovalService.getPendingCount());
-    }
-
-    // 4. Save to Firestore if connected (otherwise queue locally so it syncs when back online)
     if (typeof navigator === 'undefined' || navigator.onLine) {
       try {
-        await setDoc(docRef, newRecord);
+        await setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, docId), newRecord);
       } catch (err: unknown) {
         console.warn('Firestore setDoc deferred (queued locally in localStorage):', err);
         const pending = readPendingPaidHolidays();
-        writePendingPaidHolidays([newRecord, ...pending.filter(p => p.id !== docId)]);
+        writePendingPaidHolidays([newRecord, ...pending.filter((p) => p.id !== docId)]);
       }
     } else {
       const pending = readPendingPaidHolidays();
-      writePendingPaidHolidays([newRecord, ...pending.filter(p => p.id !== docId)]);
+      writePendingPaidHolidays([newRecord, ...pending.filter((p) => p.id !== docId)]);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
+      window.dispatchEvent(new CustomEvent('kj_holidays_synced'));
     }
 
     return newRecord;
   };
 
   /**
-   * Edit holiday title & wishing box:
-   * - Users who added the holiday can edit ONLY within 7 days of creation; after 7 days it auto-locks as a normal holiday.
-   * - Admins (muniphawa@gmail.com and niamkhasi@gmail.com) can edit ANY holiday (user-added, custom, or built-in) anytime.
+   * Edit holiday title & wish:
+   * - Admin: updates appConfig/main holidays array via runTransaction (version+1). No writes to custom_holidays/all_holidays.
+   * - Normal user (owner within 7 days): writes status 'pending' to all_holidays/<holidayId>.
+   *   The old approved version stays live in appConfig/main until admin re-approves.
    */
   const editPaidHolidayTitle = async (holidayId: string, newTitle: string, newWish?: string) => {
     if (!currentUser || !currentUser.email) {
@@ -700,53 +711,102 @@ export function useFirebaseHolidays() {
     const now = new Date().toISOString();
     const trimmedWish = newWish !== undefined ? newWish.trim().slice(0, 300) : undefined;
 
-    // 1. Check if holiday is in all_holidays collection
-    const item = allPaidHolidays.find(h => h.id === holidayId);
+    // 1. Check paid/community holiday
+    const item = allPaidHolidays.find((h) => h.id === holidayId);
     if (item) {
-      const isOwner = (item.userId && item.userId === currentUser.uid) ||
-                      (item.userEmail && item.userEmail.toLowerCase() === currentUser.email.toLowerCase());
+      const isOwner =
+        (item.userId && item.userId === currentUser.uid) ||
+        (item.userEmail && item.userEmail.toLowerCase() === currentUser.email.toLowerCase());
 
       if (!isAdmin && !isOwner) {
         throw new Error('Unauthorized: You can only edit holidays created by your account.');
       }
 
-      // Strict 7-day edit window for non-admin creators
-      if (!isAdmin) {
-        const createdTime = item.createdAt ? new Date(item.createdAt).getTime() : 0;
-        const isValidCreatedTime = createdTime > 0 && !isNaN(createdTime);
-        const elapsed = Date.now() - createdTime;
-        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-        if (!isValidCreatedTime || elapsed > sevenDaysMs) {
-          throw new Error('The 7-day edit window has expired. This holiday is now locked as a normal holiday and only an Admin can edit it.');
-        }
-      }
-
-      const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, holidayId);
-      try {
-        const updateData: Record<string, string> = {
-          title: trimmedTitle.slice(0, 120),
-          updatedAt: now
-        };
-        if (trimmedWish !== undefined) {
-          updateData.wish = trimmedWish;
-          updateData.wishKhasi = trimmedWish;
-          updateData.wishEnglish = '';
-        }
-
-        await setDoc(docRef, updateData, { merge: true });
-
-        const updatedList = allPaidHolidays.map(h => h.id === holidayId ? {
-          ...h,
-          title: trimmedTitle.slice(0, 120),
-          ...(trimmedWish !== undefined ? { wish: trimmedWish, wishKhasi: trimmedWish, wishEnglish: '' } : {})
-        } : h);
-        setAllPaidHolidays(updatedList);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updatedList));
-        } catch {}
+      if (isAdmin) {
+        const updated = await updateAppConfigTransaction((current) => {
+          const nextHolidays = current.holidays.map((h) => {
+            if (h.id !== holidayId) return h;
+            return {
+              ...h,
+              title: trimmedTitle.slice(0, 120),
+              updatedAt: now,
+              ...(trimmedWish !== undefined
+                ? { wish: trimmedWish, wishKhasi: trimmedWish, wishEnglish: '' }
+                : {}),
+            };
+          });
+          return { holidays: mergeAndSortHolidays(nextHolidays) };
+        });
+        applyAppConfig(updated, pendingSubmissions);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
           window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp: now } }));
+        }
+        return;
+      }
+
+      // Strict 7-day edit window for non-admin creators
+      const createdTime = item.createdAt ? new Date(item.createdAt).getTime() : 0;
+      const isValidCreatedTime = createdTime > 0 && !isNaN(createdTime);
+      const elapsed = Date.now() - createdTime;
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      if (!isValidCreatedTime || elapsed > sevenDaysMs) {
+        throw new Error(
+          'The 7-day edit window has expired. This holiday is now locked as a normal holiday and only an Admin can edit it.'
+        );
+      }
+
+      // User edit returns to 'pending' in all_holidays; old approved version stays in appConfig/main until re-approval
+      const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, holidayId);
+      const pendingPayload: Record<string, unknown> = {
+        ...item,
+        id: holidayId,
+        title: trimmedTitle.slice(0, 120),
+        status: 'pending',
+        updatedAt: now,
+        ...(trimmedWish !== undefined
+          ? { wish: trimmedWish, wishKhasi: trimmedWish, wishEnglish: '' }
+          : {}),
+      };
+      // Remove undefined fields for Firestore compatibility
+      Object.keys(pendingPayload).forEach((k) => {
+        if (pendingPayload[k] === undefined) delete pendingPayload[k];
+      });
+
+      try {
+        const existingSnap = await getDoc(docRef);
+        if (existingSnap.exists()) {
+          const updateData: Record<string, string> = {
+            title: trimmedTitle.slice(0, 120),
+            status: 'pending',
+            updatedAt: now,
+          };
+          if (trimmedWish !== undefined) {
+            updateData.wish = trimmedWish;
+            updateData.wishKhasi = trimmedWish;
+            updateData.wishEnglish = '';
+          }
+          await setDoc(docRef, updateData, { merge: true });
+        } else {
+          await setDoc(docRef, pendingPayload);
+        }
+
+        holidayApprovalService.addNotification({
+          holidayId,
+          holidayTitle: trimmedTitle.slice(0, 120),
+          date: item.date,
+          type: item.type,
+          userName: item.userName || currentUser.displayName || currentUser.email.split('@')[0],
+          userEmail: item.userEmail,
+          userPhoto: item.userPhoto || currentUser.photoURL || undefined,
+          userId: item.userId || currentUser.uid,
+          description: trimmedWish ?? item.wish ?? undefined,
+          submittedAt: now,
+        });
+        setPendingNotificationsCount(holidayApprovalService.getPendingCount());
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
         }
         return;
       } catch (err: unknown) {
@@ -755,54 +815,41 @@ export function useFirebaseHolidays() {
       }
     }
 
-    // 2. Check if holiday is in custom_holidays collection (Admin only)
-    const customItem = customHolidays.find(h => h.id === holidayId);
+    // 2. Custom holiday in appConfig/main (Admin only)
+    const customItem = customHolidays.find((h) => h.id === holidayId);
     if (customItem) {
       if (!isAdmin) {
         throw new Error('Unauthorized: Only administrators can edit this holiday.');
       }
 
       const safeTitle = trimmedTitle.slice(0, 100);
-      const nextKhasiName = customItem.khasiName && customItem.khasiName !== customItem.name
-        ? customItem.khasiName.slice(0, 100)
-        : safeTitle;
+      const nextKhasiName =
+        customItem.khasiName && customItem.khasiName !== customItem.name
+          ? customItem.khasiName.slice(0, 100)
+          : safeTitle;
 
-      const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, holidayId);
-      try {
-        const updateData: Record<string, unknown> = {
-          name: safeTitle,
-          khasiName: nextKhasiName,
-          updatedAt: now
-        };
-        if (trimmedWish !== undefined) {
-          updateData.wishKhasi = trimmedWish;
-          updateData.wishEnglish = '';
-        }
-
-        await setDoc(docRef, updateData, { merge: true });
-
-        const updatedCustom = customHolidays.map(h => h.id === holidayId ? {
-          ...h,
-          name: safeTitle,
-          khasiName: nextKhasiName,
-          ...(trimmedWish !== undefined ? { wishKhasi: trimmedWish, wishEnglish: '' } : {})
-        } : h);
-        setCustomHolidays(updatedCustom);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updatedCustom));
-        } catch {}
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
-          window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp: now } }));
-        }
-        return;
-      } catch (err: unknown) {
-        handleFirestoreError(err, OperationType.UPDATE, `${CUSTOM_HOLIDAYS_COLLECTION}/${holidayId}`);
-        throw err;
+      const updated = await updateAppConfigTransaction((current) => {
+        const nextHolidays = current.holidays.map((h) => {
+          if (h.id !== holidayId) return h;
+          return {
+            ...h,
+            name: safeTitle,
+            khasiName: nextKhasiName,
+            updatedAt: now,
+            ...(trimmedWish !== undefined ? { wishKhasi: trimmedWish, wishEnglish: '' } : {}),
+          };
+        });
+        return { holidays: mergeAndSortHolidays(nextHolidays) };
+      });
+      applyAppConfig(updated, pendingSubmissions);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
+        window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp: now } }));
       }
+      return;
     }
 
-    // 3. Built-in calendar holiday override (Admin only) -> persist in custom_holidays so all users sync & save offline
+    // 3. Built-in holiday override (Admin only) -> stored directly inside appConfig/main.holidays
     if (!isAdmin) {
       throw new Error('Unauthorized: Only administrators can edit official calendar holidays.');
     }
@@ -835,7 +882,7 @@ export function useFirebaseHolidays() {
           type: tmpl.type || 'cultural',
           description: tmpl.description,
           wishKhasi: tmpl.wishKhasi,
-          wishEnglish: tmpl.wishEnglish
+          wishEnglish: tmpl.wishEnglish,
         };
         overrideId = `override-${holidayId}`;
         overrideYear = 2026;
@@ -843,7 +890,7 @@ export function useFirebaseHolidays() {
     } else if (holidayId.startsWith('dyn-')) {
       const yearMatch = holidayId.match(/-(\d{4})$/);
       const targetYear = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
-      const found = getHolidaysForYear(targetYear, [], []).find(h => h.id === holidayId);
+      const found = getHolidaysForYear(targetYear, [], []).find((h) => h.id === holidayId);
       if (found) {
         resolvedOrig = found;
         overrideId = `override-${holidayId}`;
@@ -856,19 +903,26 @@ export function useFirebaseHolidays() {
     }
 
     const safeTitle = trimmedTitle.slice(0, 100);
-    const nextKhasiName = resolvedOrig.khasiName && resolvedOrig.khasiName !== resolvedOrig.name
-      ? resolvedOrig.khasiName.slice(0, 100)
-      : safeTitle;
-    const nextType: HolidayCategory = resolvedOrig.type === 'user_paid' ? 'cultural' : resolvedOrig.type;
-    const nextWishKhasi = trimmedWish !== undefined ? trimmedWish : (resolvedOrig.wishKhasi || '').slice(0, 300);
-    const nextWishEnglish = trimmedWish !== undefined ? '' : (resolvedOrig.wishEnglish || '').slice(0, 300);
+    const nextKhasiName =
+      resolvedOrig.khasiName && resolvedOrig.khasiName !== resolvedOrig.name
+        ? resolvedOrig.khasiName.slice(0, 100)
+        : safeTitle;
+    const nextType: HolidayCategory =
+      resolvedOrig.type === 'user_paid' ? 'cultural' : resolvedOrig.type;
+    const nextWishKhasi =
+      trimmedWish !== undefined ? trimmedWish : (resolvedOrig.wishKhasi || '').slice(0, 300);
+    const nextWishEnglish =
+      trimmedWish !== undefined ? '' : (resolvedOrig.wishEnglish || '').slice(0, 300);
 
-    const payload = {
+    const overrideRecord: AppConfigHolidayRecord = {
+      id: overrideId,
+      source: 'custom_holidays',
       name: safeTitle,
       khasiName: nextKhasiName,
       day: Math.trunc(Number(resolvedOrig.day)),
       month: Math.trunc(Number(resolvedOrig.month)),
       year: Math.trunc(Number(overrideYear)),
+      isFixed: overrideYear === 0,
       type: nextType,
       description: (resolvedOrig.description || '').slice(0, 500),
       wishKhasi: nextWishKhasi,
@@ -876,48 +930,32 @@ export function useFirebaseHolidays() {
       createdBy: currentUser.uid,
       creatorEmail: currentUser.email,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     };
 
-    const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, overrideId);
     try {
-      await setDoc(docRef, payload);
-
-      const newOverrideHoliday: Holiday = {
-        id: overrideId,
-        name: payload.name,
-        khasiName: payload.khasiName,
-        day: payload.day,
-        month: payload.month,
-        year: payload.year,
-        isFixed: payload.year === 0,
-        type: payload.type,
-        description: payload.description,
-        wishKhasi: payload.wishKhasi,
-        wishEnglish: payload.wishEnglish
-      };
-
-      const updatedCustom = [
-        newOverrideHoliday,
-        ...customHolidays.filter(h => h.id !== overrideId)
-      ];
-      setCustomHolidays(updatedCustom);
-      try {
-        localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updatedCustom));
-      } catch {}
+      const updated = await updateAppConfigTransaction((current) => ({
+        holidays: mergeAndSortHolidays([
+          overrideRecord,
+          ...current.holidays.filter((h) => h.id !== overrideId),
+        ]),
+      }));
+      applyAppConfig(updated, pendingSubmissions);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
         window.dispatchEvent(new CustomEvent('kj_holidays_synced', { detail: { timestamp: now } }));
       }
     } catch (err: unknown) {
-      handleFirestoreError(err, OperationType.CREATE, `${CUSTOM_HOLIDAYS_COLLECTION}/${overrideId}`);
+      handleFirestoreError(err, OperationType.UPDATE, 'appConfig/main');
       throw err;
     }
   };
 
   /**
-   * Delete Holiday:
-   * Strictly Admin Only (muniphawa@gmail.com & niamkhasi@gmail.com) can delete ANY holiday at any time.
+   * Delete Holiday (Admin only):
+   * - Removes matching holiday from appConfig/main.holidays via runTransaction (version+1)
+   * - Adds key(s) to appConfig/main.deletedHolidayKeys so built-in holidays stay hidden
+   * - No writes to custom_holidays or deleted_holidays backup collections
    */
   const deleteHolidayDoc = async (holidayId: string, holidayName?: string) => {
     let user = currentUser;
@@ -935,83 +973,92 @@ export function useFirebaseHolidays() {
     }
 
     const lowerUserEmail = user.email.toLowerCase();
-    const isUserAdmin = ADMIN_EMAILS.some(e => e.toLowerCase() === lowerUserEmail);
-
+    const isUserAdmin = ADMIN_EMAILS.some((e) => e.toLowerCase() === lowerUserEmail);
     if (!isUserAdmin) {
       throw new Error('Unauthorized: Only administrators can delete public holidays.');
     }
 
-    const paidItem = allPaidHolidays.find(h => h.id === holidayId);
-    const customItem = customHolidays.find(h => h.id === holidayId);
+    const paidItem = allPaidHolidays.find((h) => h.id === holidayId);
+    const customItem = customHolidays.find((h) => h.id === holidayId);
     const targetName = holidayName || paidItem?.title || customItem?.name || '';
-
-    // If deleting from all_holidays collection
-    if (paidItem) {
-      const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, holidayId);
-      try {
-        await deleteDoc(docRef);
-        const updated = allPaidHolidays.filter(h => h.id !== holidayId);
-        setAllPaidHolidays(updated);
-        localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updated));
-      } catch (err: unknown) {
-        handleFirestoreError(err, OperationType.DELETE, `${ALL_HOLIDAYS_COLLECTION}/${holidayId}`);
-        throw err;
-      }
-    }
-
-    // If deleting from custom_holidays collection
-    if (customItem) {
-      const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, holidayId);
-      try {
-        await deleteDoc(docRef);
-        setCustomHolidays(prev => {
-          const updated = prev.filter(h => h.id !== holidayId);
-          try {
-            localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
-          } catch {}
-          return updated;
-        });
-      } catch (err: unknown) {
-        handleFirestoreError(err, OperationType.DELETE, `${CUSTOM_HOLIDAYS_COLLECTION}/${holidayId}`);
-        throw err;
-      }
-    }
-
-    // ALWAYS persist to deleted_holidays so built-in templates, festivals, or user holidays disappear permanently for all users
     const safeId = holidayId.replace(/[^a-zA-Z0-9_\-]/g, '_');
-    const delRef = doc(db, DELETED_HOLIDAYS_COLLECTION, safeId);
-    try {
-      await setDoc(delRef, {
-        holidayId,
-        holidayName: targetName,
-        deletedBy: lowerUserEmail,
-        deletedAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.warn('Could not record to deleted_holidays:', err);
-    }
 
-    // Add to local state immediately so UI updates instantly
-    const updatedKeys = Array.from(new Set([
-      ...deletedHolidayKeys,
-      holidayId,
-      safeId,
-      targetName.toLowerCase()
-    ].filter(Boolean)));
-    setDeletedHolidayKeys(updatedKeys);
     try {
-      localStorage.setItem(LOCAL_STORAGE_DELETED_HOLIDAYS, JSON.stringify(updatedKeys));
-    } catch {
-      // ignore
+      const updated = await updateAppConfigTransaction((current) => {
+        const nextHolidays = current.holidays.filter((h) => h.id !== holidayId);
+        const nextDeletedKeys = Array.from(
+          new Set(
+            [
+              ...current.deletedHolidayKeys,
+              holidayId,
+              safeId,
+              targetName.trim().toLowerCase(),
+            ].filter(Boolean)
+          )
+        );
+        return {
+          holidays: nextHolidays,
+          deletedHolidayKeys: nextDeletedKeys,
+        };
+      });
+
+      // If this holiday originally had a submission doc in all_holidays, mark it 'deleted'
+      if (paidItem) {
+        const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, holidayId);
+        getDoc(docRef)
+          .then((snap) => {
+            if (snap.exists()) {
+              setDoc(
+                docRef,
+                { status: 'deleted', updatedAt: new Date().toISOString() },
+                { merge: true }
+              ).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+
+      applyAppConfig(
+        updated,
+        pendingSubmissions.filter((p) => p.id !== holidayId)
+      );
+      setPendingSubmissions((prev) => prev.filter((p) => p.id !== holidayId));
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
+      }
+    } catch (err: unknown) {
+      handleFirestoreError(err, OperationType.DELETE, 'appConfig/main');
+      throw err;
     }
+  };
+
+  /**
+   * Restore a deleted built-in holiday key (Admin only):
+   * Removes matching key(s) from appConfig/main.deletedHolidayKeys via runTransaction (version+1).
+   */
+  const restoreHolidayKey = async (holidayId: string, holidayName?: string) => {
+    if (!currentUser || !isAdmin) {
+      throw new Error('Unauthorized: Only administrators can restore holidays.');
+    }
+    const safeId = holidayId.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const removeSet = new Set(
+      [holidayId, safeId, holidayName?.trim().toLowerCase() || '']
+        .filter(Boolean)
+        .map((k) => k.toLowerCase())
+    );
+
+    const updated = await updateAppConfigTransaction((current) => ({
+      deletedHolidayKeys: current.deletedHolidayKeys.filter(
+        (k) => !removeSet.has(k.trim().toLowerCase())
+      ),
+    }));
+    applyAppConfig(updated, pendingSubmissions);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('kj_holidays_updated'));
     }
   };
 
-  /**
-   * Admin Delete Power alias:
-   */
   const adminDeletePaidHoliday = async (holidayId: string, holidayName?: string) => {
     return deleteHolidayDoc(holidayId, holidayName);
   };
@@ -1037,7 +1084,7 @@ export function useFirebaseHolidays() {
       reason: data.reason.trim(),
       reporterEmail: currentUser.email,
       createdAt: new Date().toISOString(),
-      status: 'pending'
+      status: 'pending',
     };
 
     try {
@@ -1048,7 +1095,7 @@ export function useFirebaseHolidays() {
     }
   };
 
-  // Legacy custom holiday methods (for admin)
+  // Admin add/update/delete custom holiday -> appConfig/main transaction only (no custom_holidays writes)
   const addHoliday = async (data: {
     name: string;
     khasiName?: string;
@@ -1061,104 +1108,83 @@ export function useFirebaseHolidays() {
     wishEnglish?: string;
   }) => {
     if (!currentUser || !isAdmin) {
-      throw new Error(`Unauthorized: Only administrator can publish public festivals.`);
+      throw new Error('Unauthorized: Only administrator can publish public festivals.');
     }
     const docId = `hol-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, docId);
-    const payload = {
+    const now = new Date().toISOString();
+    const record: AppConfigHolidayRecord = {
+      id: docId,
+      source: 'custom_holidays',
       name: data.name.trim(),
       khasiName: data.khasiName?.trim() || data.name.trim(),
       day: Number(data.day),
       month: Number(data.month),
       year: Number(data.year),
+      isFixed: Number(data.year) === 0,
       type: data.type,
       description: data.description?.trim() || '',
       wishKhasi: data.wishKhasi?.trim() || '',
       wishEnglish: data.wishEnglish?.trim() || '',
       createdBy: currentUser.uid,
       creatorEmail: currentUser.email || '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt: now,
+      updatedAt: now,
     };
-    const localHoliday: Holiday = {
-      id: docId,
-      name: payload.name,
-      khasiName: payload.khasiName,
-      day: payload.day,
-      month: payload.month,
-      year: payload.year,
-      isFixed: payload.year === 0,
-      type: payload.type,
-      description: payload.description,
-      wishKhasi: payload.wishKhasi,
-      wishEnglish: payload.wishEnglish
-    };
-    setCustomHolidays(prev => {
-      const updated = [localHoliday, ...prev.filter(h => h.id !== docId)];
-      try {
-        localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
 
     try {
-      await setDoc(docRef, payload);
+      const updated = await updateAppConfigTransaction((current) => ({
+        holidays: mergeAndSortHolidays([record, ...current.holidays]),
+      }));
+      applyAppConfig(updated, pendingSubmissions);
     } catch (err: unknown) {
-      handleFirestoreError(err, OperationType.CREATE, `${CUSTOM_HOLIDAYS_COLLECTION}/${docId}`);
+      handleFirestoreError(err, OperationType.CREATE, 'appConfig/main');
       throw err;
     }
   };
 
-  const updateHoliday = async (id: string, data: {
-    name: string;
-    khasiName?: string;
-    day: number;
-    month: number;
-    year: number;
-    type: HolidayCategory;
-    description?: string;
-    wishKhasi?: string;
-    wishEnglish?: string;
-  }) => {
+  const updateHoliday = async (
+    id: string,
+    data: {
+      name: string;
+      khasiName?: string;
+      day: number;
+      month: number;
+      year: number;
+      type: HolidayCategory;
+      description?: string;
+      wishKhasi?: string;
+      wishEnglish?: string;
+    }
+  ) => {
     if (!currentUser || !isAdmin) {
       throw new Error('Unauthorized');
     }
-    const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, id);
-    const payload = {
-      name: data.name.trim(),
-      khasiName: data.khasiName?.trim() || data.name.trim(),
-      day: Number(data.day),
-      month: Number(data.month),
-      year: Number(data.year),
-      type: data.type,
-      description: data.description?.trim() || '',
-      wishKhasi: data.wishKhasi?.trim() || '',
-      wishEnglish: data.wishEnglish?.trim() || '',
-      updatedAt: new Date().toISOString()
-    };
+    const now = new Date().toISOString();
+
     try {
-      await setDoc(docRef, payload, { merge: true });
-      setCustomHolidays(prev => {
-        const updated = prev.map(h => h.id === id ? {
-          ...h,
-          name: payload.name,
-          khasiName: payload.khasiName,
-          day: payload.day,
-          month: payload.month,
-          year: payload.year,
-          isFixed: payload.year === 0,
-          type: payload.type,
-          description: payload.description,
-          wishKhasi: payload.wishKhasi,
-          wishEnglish: payload.wishEnglish
-        } : h);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
-        } catch {}
-        return updated;
+      const updated = await updateAppConfigTransaction((current) => {
+        const nextHolidays = current.holidays.map((h) => {
+          if (h.id !== id) return h;
+          return {
+            ...h,
+            name: data.name.trim(),
+            khasiName: data.khasiName?.trim() || data.name.trim(),
+            day: Number(data.day),
+            month: Number(data.month),
+            year: Number(data.year),
+            isFixed: Number(data.year) === 0,
+            type: data.type,
+            description: data.description?.trim() || '',
+            wishKhasi: data.wishKhasi?.trim() || '',
+            wishEnglish: data.wishEnglish?.trim() || '',
+            updatedAt: now,
+          };
+        });
+        return { holidays: mergeAndSortHolidays(nextHolidays) };
       });
+      applyAppConfig(updated, pendingSubmissions);
     } catch (err: unknown) {
-      handleFirestoreError(err, OperationType.UPDATE, `${CUSTOM_HOLIDAYS_COLLECTION}/${id}`);
+      handleFirestoreError(err, OperationType.UPDATE, 'appConfig/main');
       throw err;
     }
   };
@@ -1167,24 +1193,21 @@ export function useFirebaseHolidays() {
     if (!currentUser || !isAdmin) {
       throw new Error('Unauthorized');
     }
-    const docRef = doc(db, CUSTOM_HOLIDAYS_COLLECTION, id);
     try {
-      await deleteDoc(docRef);
-      setCustomHolidays(prev => {
-        const updated = prev.filter(h => h.id !== id);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_CUSTOM_HOLIDAYS, JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
+      const updated = await updateAppConfigTransaction((current) => ({
+        holidays: current.holidays.filter((h) => h.id !== id),
+      }));
+      applyAppConfig(updated, pendingSubmissions);
     } catch (err: unknown) {
-      handleFirestoreError(err, OperationType.DELETE, `${CUSTOM_HOLIDAYS_COLLECTION}/${id}`);
+      handleFirestoreError(err, OperationType.DELETE, 'appConfig/main');
       throw err;
     }
   };
 
   /**
-   * Admin approves a holiday: changes status to 'active', makes it live on calendar, updates notifications
+   * Admin approves a pending submission:
+   * 1. Transaction adds/replaces holiday by id in appConfig/main.holidays (status: 'active'), version+1
+   * 2. Marks submission doc in all_holidays as 'active'
    */
   const approveHoliday = async (holidayId: string) => {
     if (!isAdmin || !currentUser?.email) {
@@ -1192,39 +1215,71 @@ export function useFirebaseHolidays() {
     }
 
     const notifs = holidayApprovalService.getNotifications();
-    const notif = notifs.find(n => n.id === holidayId || n.holidayId === holidayId);
+    const notif = notifs.find((n) => n.id === holidayId || n.holidayId === holidayId);
     const targetHolidayId = notif ? notif.holidayId : holidayId;
     const now = new Date().toISOString();
 
-    await holidayApprovalService.approveHoliday(holidayId, currentUser.email);
+    const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, targetHolidayId);
+    const submissionSnap = await getDoc(docRef);
+    const submissionData = submissionSnap.exists() ? submissionSnap.data() : null;
+    const localMatch =
+      pendingSubmissions.find((h) => h.id === targetHolidayId) ||
+      allPaidHolidays.find((h) => h.id === targetHolidayId);
 
-    // Write directly to Firestore with setDoc merge
-    try {
-      const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, targetHolidayId);
-      await setDoc(docRef, {
-        status: 'active',
-        updatedAt: now,
-        approvedAt: now,
-        approvedBy: currentUser.email
-      }, { merge: true });
-    } catch (err) {
-      console.warn('Could not update Firestore approval, saved locally:', err);
-    }
+    const baseRecord: Record<string, unknown> = {
+      ...(localMatch || {}),
+      ...(submissionData || {}),
+      id: targetHolidayId,
+      source: 'all_holidays',
+      status: 'active',
+      updatedAt: now,
+      approvedAt: now,
+      approvedBy: currentUser.email,
+    };
 
-    setAllPaidHolidays(prev => {
-      const updated = prev.map(h => {
-        const isMatch = h.id === targetHolidayId || h.id === holidayId ||
-          (notif && h.title.trim().toLowerCase() === notif.holidayTitle.trim().toLowerCase() && h.date === notif.date);
-        return isMatch ? { ...h, status: 'active' as const } : h;
-      });
-      try {
-        localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      return updated;
+    // Clean undefined keys before Firestore transaction write
+    Object.keys(baseRecord).forEach((k) => {
+      if (baseRecord[k] === undefined) delete baseRecord[k];
     });
 
+    const approvedRecord = baseRecord as AppConfigHolidayRecord;
+
+    const updated = await updateAppConfigTransaction((current) => {
+      const existsIdx = current.holidays.findIndex((h) => h.id === targetHolidayId);
+      let nextHolidays: AppConfigHolidayRecord[];
+      if (existsIdx >= 0) {
+        nextHolidays = current.holidays.map((h) =>
+          h.id === targetHolidayId ? { ...h, ...approvedRecord } : h
+        );
+      } else {
+        nextHolidays = [approvedRecord, ...current.holidays];
+      }
+      return {
+        holidays: mergeAndSortHolidays(nextHolidays),
+        // Ensure approved holiday is not accidentally hidden by a stale delete key
+        deletedHolidayKeys: current.deletedHolidayKeys.filter(
+          (k) => k.trim().toLowerCase() !== targetHolidayId.toLowerCase()
+        ),
+      };
+    });
+
+    if (submissionSnap.exists()) {
+      await setDoc(
+        docRef,
+        {
+          status: 'active',
+          updatedAt: now,
+          approvedAt: now,
+          approvedBy: currentUser.email,
+        },
+        { merge: true }
+      );
+    }
+
+    await holidayApprovalService.approveHoliday(holidayId, currentUser.email, true);
+    const remainingPending = pendingSubmissions.filter((p) => p.id !== targetHolidayId);
+    setPendingSubmissions(remainingPending);
+    applyAppConfig(updated, remainingPending);
     setPendingNotificationsCount(holidayApprovalService.getPendingCount());
 
     if (typeof window !== 'undefined') {
@@ -1234,7 +1289,9 @@ export function useFirebaseHolidays() {
   };
 
   /**
-   * Admin denies a holiday: changes status to 'denied', keeps it hidden, records reason
+   * Admin denies/rejects a submission:
+   * 1. Removes from appConfig/main.holidays if present (version+1)
+   * 2. Marks submission doc in all_holidays as 'denied'
    */
   const denyHoliday = async (holidayId: string, reason?: string) => {
     if (!isAdmin || !currentUser?.email) {
@@ -1242,39 +1299,50 @@ export function useFirebaseHolidays() {
     }
 
     const notifs = holidayApprovalService.getNotifications();
-    const notif = notifs.find(n => n.id === holidayId || n.holidayId === holidayId);
+    const notif = notifs.find((n) => n.id === holidayId || n.holidayId === holidayId);
     const targetHolidayId = notif ? notif.holidayId : holidayId;
     const now = new Date().toISOString();
+    const safeReason = reason?.trim() || 'Not approved as a public holiday';
 
-    await holidayApprovalService.denyHoliday(holidayId, currentUser.email, reason);
+    const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, targetHolidayId);
+    const existsInConfig = rawConfigHolidays.some((h) => h.id === targetHolidayId);
+    let updatedConfig: AppConfigMain | null = null;
 
-    try {
-      const docRef = doc(db, ALL_HOLIDAYS_COLLECTION, targetHolidayId);
-      await setDoc(docRef, {
-        status: 'denied',
-        updatedAt: now,
-        deniedAt: now,
-        deniedBy: currentUser.email,
-        denialReason: reason?.trim() || 'Not approved as a public holiday'
-      }, { merge: true });
-    } catch (err) {
-      console.warn('Could not update Firestore denial, saved locally:', err);
+    if (existsInConfig) {
+      updatedConfig = await updateAppConfigTransaction((current) => ({
+        holidays: current.holidays.filter((h) => h.id !== targetHolidayId),
+      }));
     }
 
-    setAllPaidHolidays(prev => {
-      const updated = prev.map(h => {
-        const isMatch = h.id === targetHolidayId || h.id === holidayId ||
-          (notif && h.title.trim().toLowerCase() === notif.holidayTitle.trim().toLowerCase() && h.date === notif.date);
-        return isMatch ? { ...h, status: 'denied' as const } : h;
-      });
-      try {
-        localStorage.setItem(LOCAL_STORAGE_ALL_HOLIDAYS, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      return updated;
-    });
+    try {
+      await setDoc(
+        docRef,
+        {
+          status: 'denied',
+          updatedAt: now,
+          deniedAt: now,
+          deniedBy: currentUser.email,
+          denialReason: safeReason,
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('Could not update Firestore denial:', err);
+    }
 
+    await holidayApprovalService.denyHoliday(holidayId, currentUser.email, reason, true);
+    const remainingPending = pendingSubmissions.filter((p) => p.id !== targetHolidayId);
+    setPendingSubmissions(remainingPending);
+
+    if (updatedConfig) {
+      applyAppConfig(updatedConfig, remainingPending);
+    } else {
+      setAllPaidHolidays((prev) =>
+        prev.map((h) =>
+          h.id === targetHolidayId || h.id === holidayId ? { ...h, status: 'denied' as const } : h
+        )
+      );
+    }
     setPendingNotificationsCount(holidayApprovalService.getPendingCount());
 
     if (typeof window !== 'undefined') {
@@ -1283,9 +1351,10 @@ export function useFirebaseHolidays() {
   };
 
   return {
-    customHolidays: combinedHolidays, // returns all active holidays including paid ones with 1Y and ∞ badges
+    customHolidays: combinedHolidays,
     allPaidHolidays,
     deletedHolidayKeys,
+    configVersion,
     reports,
     loading,
     error,
@@ -1299,6 +1368,7 @@ export function useFirebaseHolidays() {
     denyHoliday,
     editPaidHolidayTitle,
     deleteHolidayDoc,
+    restoreHolidayKey,
     adminDeletePaidHoliday,
     submitHolidayReport,
     addHoliday,
@@ -1306,6 +1376,6 @@ export function useFirebaseHolidays() {
     deleteHoliday,
     syncWithFirebase,
     lastSyncedTime,
-    isSyncing
+    isSyncing,
   };
 }

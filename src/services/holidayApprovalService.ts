@@ -1,6 +1,11 @@
-import { doc, updateDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AllHolidayItem } from '../types/calendar';
+import {
+  AppConfigHolidayRecord,
+  mergeAndSortHolidays,
+  updateAppConfigTransaction,
+} from './appConfigService';
 
 export interface HolidayNotification {
   id: string;
@@ -112,7 +117,11 @@ class HolidayApprovalService {
    * 3. Syncs with Firestore if online
    * 4. Dispatches events so calendar displays it live immediately
    */
-  async approveHoliday(holidayId: string, adminEmail: string): Promise<boolean> {
+  async approveHoliday(
+    holidayId: string,
+    adminEmail: string,
+    skipFirestore = false
+  ): Promise<boolean> {
     const list = this.getNotifications();
     const notif = list.find(n => n.holidayId === holidayId || n.id === holidayId);
     const targetHolidayId = notif ? notif.holidayId : holidayId;
@@ -129,17 +138,36 @@ class HolidayApprovalService {
     // 1. Update localStorage holidays to 'active'
     this.updateHolidayStatusInLocalStorage(targetHolidayId, 'active', notif);
 
-    // 2. Update Firestore if connected using setDoc with merge for reliability
-    try {
-      const docRef = doc(db, 'all_holidays', targetHolidayId);
-      await setDoc(docRef, {
-        status: 'active',
-        updatedAt: now,
-        approvedAt: now,
-        approvedBy: adminEmail
-      }, { merge: true });
-    } catch (err) {
-      console.warn('Could not update Firestore (will persist locally):', err);
+    if (!skipFirestore) {
+      try {
+        const docRef = doc(db, 'all_holidays', targetHolidayId);
+        const snap = await getDoc(docRef);
+        const baseData = snap.exists() ? snap.data() : {};
+        const approvedRecord: AppConfigHolidayRecord = {
+          ...baseData,
+          id: targetHolidayId,
+          source: 'all_holidays',
+          status: 'active',
+          updatedAt: now,
+          approvedAt: now,
+          approvedBy: adminEmail,
+        };
+        await updateAppConfigTransaction((current) => {
+          const nextHolidays = mergeAndSortHolidays([
+            approvedRecord,
+            ...current.holidays.filter((h) => h.id !== targetHolidayId),
+          ]);
+          return { holidays: nextHolidays };
+        });
+        await setDoc(docRef, {
+          status: 'active',
+          updatedAt: now,
+          approvedAt: now,
+          approvedBy: adminEmail,
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Could not update Firestore approval (appConfig/main):', err);
+      }
     }
 
     // Trigger holiday storage event to refresh calendar immediately
@@ -154,10 +182,15 @@ class HolidayApprovalService {
    * Admin denies a holiday:
    * 1. Changes notification status to 'denied'
    * 2. Changes holiday status to 'denied' in localStorage
-   * 3. Syncs with Firestore if online
+   * 3. Syncs with Firestore if online (unless skipFirestore is true)
    * 4. Dispatches events so calendar hides it from public
    */
-  async denyHoliday(holidayId: string, adminEmail: string, reason?: string): Promise<boolean> {
+  async denyHoliday(
+    holidayId: string,
+    adminEmail: string,
+    reason?: string,
+    skipFirestore = false
+  ): Promise<boolean> {
     const list = this.getNotifications();
     const notif = list.find(n => n.holidayId === holidayId || n.id === holidayId);
     const targetHolidayId = notif ? notif.holidayId : holidayId;
@@ -175,18 +208,23 @@ class HolidayApprovalService {
     // 1. Update localStorage holidays
     this.updateHolidayStatusInLocalStorage(targetHolidayId, 'denied', notif);
 
-    // 2. Update Firestore if connected
-    try {
-      const docRef = doc(db, 'all_holidays', targetHolidayId);
-      await setDoc(docRef, {
-        status: 'denied',
-        updatedAt: now,
-        deniedAt: now,
-        deniedBy: adminEmail,
-        denialReason: reason?.trim() || 'Not approved as a public holiday'
-      }, { merge: true });
-    } catch (err) {
-      console.warn('Could not update Firestore (will persist locally):', err);
+    if (!skipFirestore) {
+      try {
+        await updateAppConfigTransaction((current) => {
+          const filtered = current.holidays.filter((h) => h.id !== targetHolidayId);
+          return { holidays: filtered };
+        });
+        const docRef = doc(db, 'all_holidays', targetHolidayId);
+        await setDoc(docRef, {
+          status: 'denied',
+          updatedAt: now,
+          deniedAt: now,
+          deniedBy: adminEmail,
+          denialReason: reason?.trim() || 'Not approved as a public holiday',
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Could not update Firestore denial:', err);
+      }
     }
 
     if (typeof window !== 'undefined') {

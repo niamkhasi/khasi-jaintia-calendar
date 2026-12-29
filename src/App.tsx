@@ -120,6 +120,7 @@ import {
   markBellNotificationsAsSeen,
   subscribeToAdminNotifications,
   subscribeToAutoNotificationSettings,
+  fetchAdminNotifications,
 } from './services/notificationService';
 
 // Main App Component
@@ -201,7 +202,7 @@ export default function App() {
   const [showAdminNotificationModal, setShowAdminNotificationModal] = useState<boolean>(false);
   const [showBellModal, setShowBellModal] = useState<boolean>(false);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotificationItem[]>(() =>
-    getCachedAdminNotifications()
+    getCachedAdminNotifications().slice(0, 1)
   );
   const [autoNotificationSettings, setAutoNotificationSettings] = useState<AutoNotificationSettings>(() =>
     getCachedAutoNotificationSettings()
@@ -500,10 +501,37 @@ export default function App() {
   const handleOpenBellModal = useCallback(() => {
     setShowTopRightMenu(false);
     setShowBellModal(true);
+    const cachedFull = getCachedAdminNotifications();
+    if (cachedFull.length > adminNotifications.length) {
+      setAdminNotifications(cachedFull);
+    }
     if (bellNotifications.length > 0) {
       markBellNotificationsAsSeen(bellNotifications.map((item) => item.id));
     }
-  }, [bellNotifications]);
+    // Load full notification history (up to 30) only when user clicks the bell icon
+    fetchAdminNotifications(30).then((items) => {
+      setAdminNotifications(items);
+      const idsToMark = [
+        ...bellNotifications.map((item) => item.id),
+        ...items.map((item) => item.id),
+      ];
+      if (idsToMark.length > 0) {
+        markBellNotificationsAsSeen(idsToMark);
+      }
+    });
+  }, [bellNotifications, adminNotifications.length]);
+
+  useEffect(() => {
+    if (showAdminNotificationModal && isAdmin) {
+      const cachedFull = getCachedAdminNotifications();
+      if (cachedFull.length > 0) {
+        setAdminNotifications(cachedFull);
+      }
+      fetchAdminNotifications(30).then((items) => {
+        setAdminNotifications(items);
+      });
+    }
+  }, [showAdminNotificationModal, isAdmin]);
 
   // Open Add Holiday Flow:
   // 1. If not signed in -> popup Google sign in first.

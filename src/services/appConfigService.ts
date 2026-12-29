@@ -11,6 +11,7 @@ import { AllHolidayItem, Holiday } from '../types/calendar';
 export const APP_CONFIG_COLLECTION = 'appConfig';
 export const APP_CONFIG_DOC_ID = 'main';
 export const STORAGE_KEY_APP_CONFIG = 'kj_app_config_main_local';
+export const APP_CONFIG_UPDATED_EVENT = 'kj_app_config_updated';
 
 const ALL_HOLIDAYS_COLLECTION = 'all_holidays';
 const CUSTOM_HOLIDAYS_COLLECTION = 'custom_holidays';
@@ -23,10 +24,23 @@ export interface AppConfigHolidayRecord {
   [key: string]: unknown;
 }
 
+export interface AppConfigFireworks {
+  enabled: boolean;
+  durationSeconds: number;
+}
+
+export interface AppConfigAutoNotifications {
+  festivalEnabled: boolean;
+  holidaysEnabled: boolean;
+  upcomingFestivalEnabled: boolean;
+}
+
 export interface AppConfigMain {
   version: number;
   holidays: AppConfigHolidayRecord[];
   deletedHolidayKeys: string[];
+  fireworks?: AppConfigFireworks;
+  autoNotifications?: AppConfigAutoNotifications;
   updatedAt?: string;
   updatedBy?: string;
   [key: string]: unknown;
@@ -174,6 +188,9 @@ export function getCachedAppConfig(): AppConfigMain | null {
 export function saveCachedAppConfig(config: AppConfigMain): void {
   try {
     localStorage.setItem(STORAGE_KEY_APP_CONFIG, JSON.stringify(config));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(APP_CONFIG_UPDATED_EVENT, { detail: config }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -322,6 +339,8 @@ export async function updateAppConfigTransaction(
   updater: (current: AppConfigMain) => {
     holidays?: AppConfigHolidayRecord[];
     deletedHolidayKeys?: string[];
+    fireworks?: AppConfigFireworks;
+    autoNotifications?: AppConfigAutoNotifications;
   }
 ): Promise<AppConfigMain> {
   const ref = doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC_ID);
@@ -349,6 +368,8 @@ export async function updateAppConfigTransaction(
         patch.deletedHolidayKeys !== undefined
           ? patch.deletedHolidayKeys
           : current.deletedHolidayKeys,
+      ...(patch.fireworks !== undefined ? { fireworks: patch.fireworks } : {}),
+      ...(patch.autoNotifications !== undefined ? { autoNotifications: patch.autoNotifications } : {}),
       updatedAt: now,
       updatedBy,
     };

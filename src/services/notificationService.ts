@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -9,6 +10,14 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  APP_CONFIG_COLLECTION,
+  APP_CONFIG_DOC_ID,
+  APP_CONFIG_UPDATED_EVENT,
+  AppConfigMain,
+  getCachedAppConfig,
+  updateAppConfigTransaction,
+} from './appConfigService';
 import { ENG_MONTHS, getHolidaysForDate, getHolidaysForYear } from '../data/khasiCalendarData';
 import { Holiday } from '../types/calendar';
 
@@ -77,11 +86,16 @@ export function getCachedAdminNotifications(): AdminNotificationItem[] {
   }
 }
 
-export function saveCachedAdminNotifications(items: AdminNotificationItem[]): void {
+export function saveCachedAdminNotifications(
+  items: AdminNotificationItem[],
+  emitEvent = true
+): void {
   const unique = dedupeById(items);
   try {
     localStorage.setItem(STORAGE_KEY_CUSTOM_NOTIFS, JSON.stringify(unique));
-    window.dispatchEvent(new CustomEvent(ADMIN_NOTIFICATIONS_UPDATED_EVENT, { detail: unique }));
+    if (emitEvent) {
+      window.dispatchEvent(new CustomEvent(ADMIN_NOTIFICATIONS_UPDATED_EVENT, { detail: unique }));
+    }
   } catch (err) {
     console.warn('Failed to cache admin notifications locally:', err);
   }
@@ -140,11 +154,26 @@ export function markBellNotificationsAsSeen(ids: string[]): void {
   }
 }
 
+function mapAdminNotificationDoc(d: { id: string; data: () => Record<string, unknown> }): AdminNotificationItem {
+  const data = d.data();
+  return {
+    id: d.id,
+    title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : undefined,
+    message: typeof data.message === 'string' ? data.message : '',
+    createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
+    createdBy: typeof data.createdBy === 'string' ? data.createdBy : 'Admin',
+  };
+}
+
+/**
+ * On app open: subscribe ONLY to the latest 1 admin notification (limit(1)).
+ * Keeps existing cached older notifications intact without displaying all 30 on startup.
+ */
 export function subscribeToAdminNotifications(
   onUpdate: (items: AdminNotificationItem[]) => void
 ): () => void {
   const cached = getCachedAdminNotifications();
-  onUpdate(cached);
+  onUpdate(cached.slice(0, 1));
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return () => {};
@@ -154,7 +183,7 @@ export function subscribeToAdminNotifications(
     const q = query(
       collection(db, ADMIN_NOTIFICATIONS_COLLECTION),
       orderBy('createdAt', 'desc'),
-      limit(30)
+      limit(1)
     );
     const unsubscribe = onSnapshot(
       q,
@@ -162,22 +191,24 @@ export function subscribeToAdminNotifications(
         if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         if (snapshot.metadata.fromCache) return;
 
-        const items: AdminNotificationItem[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : undefined,
-            message: typeof data.message === 'string' ? data.message : '',
-            createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-            createdBy: typeof data.createdBy === 'string' ? data.createdBy : 'Admin',
-          };
-        });
-        saveCachedAdminNotifications(items);
-        onUpdate(items);
+        const latestItems: AdminNotificationItem[] = snapshot.docs.map(mapAdminNotificationDoc);
+        if (latestItems.length === 0) {
+          saveCachedAdminNotifications([], false);
+          onUpdate([]);
+          return;
+        }
+        const latest = latestItems[0];
+        const existingCache = getCachedAdminNotifications();
+        const merged = dedupeById([
+          latest,
+          ...existingCache.filter((item) => item.id !== latest.id),
+        ]).slice(0, 30);
+        saveCachedAdminNotifications(merged, false);
+        onUpdate([latest]);
       },
       (error) => {
         console.warn('Admin notifications listener fallback to cache:', error);
-        onUpdate(getCachedAdminNotifications());
+        onUpdate(getCachedAdminNotifications().slice(0, 1));
       }
     );
     return unsubscribe;
@@ -187,47 +218,76 @@ export function subscribeToAdminNotifications(
   }
 }
 
-export function subscribeToAutoNotificationSettings(
-  onUpdate: (settings: AutoNotificationSettings) => void
-): () => void {
-  const cached = getCachedAutoNotificationSettings();
-  onUpdate(cached);
-
+/**
+ * On-demand full fetch (up to 30) called ONLY when the user opens the notification bell
+ * or when an admin opens the Admin Notification panel.
+ */
+export async function fetchAdminNotifications(maxItems = 30): Promise<AdminNotificationItem[]> {
+  const cached = getCachedAdminNotifications();
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return () => {};
+    return cached;
   }
 
   try {
-    const docRef = doc(db, AUTO_NOTIFICATIONS_DOC_COLLECTION, AUTO_NOTIFICATIONS_DOC_ID);
-    const unsubscribe = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          const remote: AutoNotificationSettings = {
-            festivalEnabled: Boolean(data?.festivalEnabled),
-            holidaysEnabled: Boolean(data?.holidaysEnabled),
-            upcomingFestivalEnabled: Boolean(data?.upcomingFestivalEnabled),
-          };
-          saveCachedAutoNotificationSettings(remote);
-          onUpdate(remote);
-        } else {
-          onUpdate(DEFAULT_AUTO_NOTIFICATION_SETTINGS);
-        }
-      },
-      (error) => {
-        console.warn('Auto notification settings listener fallback to cache:', error);
-        onUpdate(getCachedAutoNotificationSettings());
-      }
+    const q = query(
+      collection(db, ADMIN_NOTIFICATIONS_COLLECTION),
+      orderBy('createdAt', 'desc'),
+      limit(maxItems)
     );
-    return unsubscribe;
-  } catch (err) {
-    console.warn('Failed to attach auto notification settings listener:', err);
-    return () => {};
+    const snapshot = await getDocs(q);
+    const items: AdminNotificationItem[] = snapshot.docs.map(mapAdminNotificationDoc);
+    saveCachedAdminNotifications(items, true);
+    return items;
+  } catch (error) {
+    console.warn('Failed to fetch full admin notifications (fallback to cache):', error);
+    return cached;
   }
+}
+
+/**
+ * Reads auto-notification toggles strictly from appConfig/main (via localStorage cache and
+ * APP_CONFIG_UPDATED_EVENT fired after the single getDoc(appConfig/main) read).
+ * Zero separate Firestore reads or listeners on app_settings/auto_notifications.
+ */
+export function subscribeToAutoNotificationSettings(
+  onUpdate: (settings: AutoNotificationSettings) => void
+): () => void {
+  const applyFromConfig = (config: AppConfigMain | null) => {
+    if (config?.autoNotifications && typeof config.autoNotifications === 'object') {
+      const remote: AutoNotificationSettings = {
+        festivalEnabled: Boolean(config.autoNotifications.festivalEnabled),
+        holidaysEnabled: Boolean(config.autoNotifications.holidaysEnabled),
+        upcomingFestivalEnabled: Boolean(config.autoNotifications.upcomingFestivalEnabled),
+      };
+      saveCachedAutoNotificationSettings(remote);
+      onUpdate(remote);
+      return true;
+    }
+    return false;
+  };
+
+  const cachedConfig = getCachedAppConfig();
+  if (!applyFromConfig(cachedConfig)) {
+    onUpdate(getCachedAutoNotificationSettings());
+  }
+
+  const handleConfigUpdated = (e: Event) => {
+    const customEvent = e as CustomEvent<AppConfigMain>;
+    const config = customEvent.detail || getCachedAppConfig();
+    if (!applyFromConfig(config)) {
+      onUpdate(getCachedAutoNotificationSettings());
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(APP_CONFIG_UPDATED_EVENT, handleConfigUpdated);
+  }
+
+  return () => {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(APP_CONFIG_UPDATED_EVENT, handleConfigUpdated);
+    }
+  };
 }
 
 export async function sendCustomNotification(
@@ -285,21 +345,19 @@ export async function saveAutoNotificationSettings(
 
   saveCachedAutoNotificationSettings(clean);
 
-  const payload = {
-    festivalEnabled: clean.festivalEnabled,
-    holidaysEnabled: clean.holidaysEnabled,
-    upcomingFestivalEnabled: clean.upcomingFestivalEnabled,
-    updatedAt: new Date().toISOString(),
-    updatedBy: auth.currentUser?.displayName?.trim().slice(0, 128) || 'Admin',
-  };
-
   try {
-    await setDoc(doc(db, AUTO_NOTIFICATIONS_DOC_COLLECTION, AUTO_NOTIFICATIONS_DOC_ID), payload);
+    await updateAppConfigTransaction(() => ({
+      autoNotifications: {
+        festivalEnabled: clean.festivalEnabled,
+        holidaysEnabled: clean.holidaysEnabled,
+        upcomingFestivalEnabled: clean.upcomingFestivalEnabled,
+      },
+    }));
   } catch (error) {
     handleFirestoreError(
       error,
       OperationType.WRITE,
-      `${AUTO_NOTIFICATIONS_DOC_COLLECTION}/${AUTO_NOTIFICATIONS_DOC_ID}`
+      `${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC_ID}`
     );
     throw error;
   }

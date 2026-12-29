@@ -35,9 +35,6 @@ export async function testConnection() {
     }
   }
 }
-if (typeof navigator === 'undefined' || navigator.onLine) {
-  testConnection();
-}
 
 export enum OperationType {
   CREATE = 'create',

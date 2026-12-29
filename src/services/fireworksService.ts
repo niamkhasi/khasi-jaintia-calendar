@@ -1,5 +1,12 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { handleFirestoreError, OperationType } from '../firebase';
+import {
+  APP_CONFIG_COLLECTION,
+  APP_CONFIG_DOC_ID,
+  APP_CONFIG_UPDATED_EVENT,
+  AppConfigMain,
+  getCachedAppConfig,
+  updateAppConfigTransaction,
+} from './appConfigService';
 
 /**
  * Global Master Switch for Festival Fireworks:
@@ -76,8 +83,9 @@ export function saveFireworksLocal(settings: FireworksSettings): void {
 }
 
 /**
- * Subscribes to live Firestore fireworks settings (enabled + durationSeconds 12-60)
- * so Admin changes sync immediately across Chrome browser and installed PWA/TWA apps.
+ * Reads fireworks settings strictly from appConfig/main (via localStorage cache and
+ * APP_CONFIG_UPDATED_EVENT fired after the single getDoc(appConfig/main) read).
+ * Zero separate Firestore reads or listeners on app_settings/fireworks_festival.
  */
 export function subscribeToFireworksSettings(
   onUpdate: (settings: FireworksSettings) => void
@@ -87,82 +95,47 @@ export function subscribeToFireworksSettings(
     return () => {};
   }
 
-  const hasCached = hasCachedFireworksSetting();
-  const cached = getFireworksSettings();
-
-  if (hasCached) {
-    onUpdate(cached);
-  }
-
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    if (!hasCached) {
-      onUpdate({ enabled: SHOW_FIREWORKS, durationSeconds: cached.durationSeconds });
+  const applyFromConfig = (config: AppConfigMain | null) => {
+    if (config?.fireworks && typeof config.fireworks === 'object') {
+      const next: FireworksSettings = {
+        enabled: Boolean(config.fireworks.enabled) && SHOW_FIREWORKS,
+        durationSeconds: clampFireworksDuration(config.fireworks.durationSeconds),
+      };
+      saveFireworksLocal(next);
+      onUpdate(next);
+      return true;
     }
-    return () => {};
+    return false;
+  };
+
+  const cachedConfig = getCachedAppConfig();
+  if (!applyFromConfig(cachedConfig)) {
+    const localCached = getFireworksSettings();
+    onUpdate(localCached);
   }
 
-  let settled = hasCached;
-  const fallbackTimer = !hasCached
-    ? setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          onUpdate(cached);
-        }
-      }, 1500)
-    : null;
-
-  try {
-    const docRef = doc(db, FIREWORKS_SETTINGS_DOC_PATH, FIREWORKS_SETTINGS_DOC_ID);
-    const unsubscribe = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
-
-        settled = true;
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          const remoteSettings: FireworksSettings = {
-            enabled: Boolean(data?.enabled) && SHOW_FIREWORKS,
-            durationSeconds: clampFireworksDuration(
-              data?.showDurationSeconds ?? data?.durationSeconds
-            ),
-          };
-          saveFireworksLocal(remoteSettings);
-          onUpdate(remoteSettings);
-        } else {
-          onUpdate({
-            enabled: SHOW_FIREWORKS,
-            durationSeconds: DEFAULT_FIREWORKS_DURATION_SEC,
-          });
-        }
-      },
-      (error) => {
-        console.warn('Fireworks listener error (falling back to local setting):', error);
-        settled = true;
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-        onUpdate(getFireworksSettings());
-      }
-    );
-
-    return () => {
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      unsubscribe();
-    };
-  } catch (err) {
-    console.warn('Failed to attach fireworks snapshot listener:', err);
-    if (fallbackTimer) clearTimeout(fallbackTimer);
-    if (!hasCached) {
-      onUpdate(cached);
+  const handleConfigUpdated = (e: Event) => {
+    const customEvent = e as CustomEvent<AppConfigMain>;
+    const config = customEvent.detail || getCachedAppConfig();
+    if (!applyFromConfig(config)) {
+      onUpdate(getFireworksSettings());
     }
-    return () => {};
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(APP_CONFIG_UPDATED_EVENT, handleConfigUpdated);
   }
+
+  return () => {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(APP_CONFIG_UPDATED_EVENT, handleConfigUpdated);
+    }
+  };
 }
 
 /**
- * Saves Admin ON/OFF + duration (12-60s) fireworks state to Firestore + localStorage.
+ * Saves Admin ON/OFF + duration (12-60s) fireworks state into appConfig/main (merge transaction).
+ * Preserves holidays, deletedHolidayKeys, autoNotifications, and any other fields.
  * Allowed only for authorized admins (muniphawa@gmail.com & niamkhasi@gmail.com).
  */
 export async function saveFireworksSettingsToFirestore(
@@ -174,22 +147,19 @@ export async function saveFireworksSettingsToFirestore(
   };
   saveFireworksLocal(clean);
 
-  const payload = {
-    enabled: clean.enabled,
-    showDurationSeconds: clean.durationSeconds,
-    updatedAt: new Date().toISOString(),
-    updatedBy: auth.currentUser?.email || 'admin',
-  };
-
-  const docRef = doc(db, FIREWORKS_SETTINGS_DOC_PATH, FIREWORKS_SETTINGS_DOC_ID);
   try {
-    await setDoc(docRef, payload);
+    await updateAppConfigTransaction(() => ({
+      fireworks: {
+        enabled: clean.enabled,
+        durationSeconds: clean.durationSeconds,
+      },
+    }));
   } catch (error) {
-    console.error('Failed to save fireworks settings to Firestore:', error);
+    console.error('Failed to save fireworks settings to appConfig/main:', error);
     handleFirestoreError(
       error,
       OperationType.WRITE,
-      `${FIREWORKS_SETTINGS_DOC_PATH}/${FIREWORKS_SETTINGS_DOC_ID}`
+      `${APP_CONFIG_COLLECTION}/${APP_CONFIG_DOC_ID}`
     );
   }
 }

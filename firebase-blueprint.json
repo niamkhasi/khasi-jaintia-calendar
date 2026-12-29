@@ -307,6 +307,23 @@
             "type": "string"
           }
         },
+        "fireworks": {
+          "type": "object",
+          "description": "Festival fireworks animation settings (enabled + durationSeconds 12-60)",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "durationSeconds": { "type": "integer" }
+          }
+        },
+        "autoNotifications": {
+          "type": "object",
+          "description": "Auto-notification toggles for bell inbox",
+          "properties": {
+            "festivalEnabled": { "type": "boolean" },
+            "holidaysEnabled": { "type": "boolean" },
+            "upcomingFestivalEnabled": { "type": "boolean" }
+          }
+        },
         "updatedAt": {
           "type": "string"
         },

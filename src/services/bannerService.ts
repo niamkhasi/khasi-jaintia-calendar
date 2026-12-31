@@ -1,5 +1,6 @@
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { runAfterFirstPaint, withTimeout } from '../utils/networkTimeout';
 
 export interface BannerItem {
   id: string; // 'banner_1', 'banner_2', 'banner_3'
@@ -234,26 +235,30 @@ export function subscribeToBannerConfig(
   let cancelled = false;
   const bannerDocRef = doc(db, BANNER_SETTINGS_DOC_PATH, BANNER_SETTINGS_DOC_ID);
 
-  getDoc(bannerDocRef)
-    .then((snapshot) => {
-      if (cancelled) return;
-      if (snapshot.exists()) {
-        const liveData = snapshot.data();
-        const cleanConfig = sanitizeBannerConfig(liveData);
-        saveBannerConfig(cleanConfig);
-        onUpdate(cleanConfig);
-      } else {
-        onUpdate(cached);
-      }
-    })
-    .catch((error) => {
-      if (cancelled) return;
-      console.warn('Banner getDoc error (fallback to local cache):', error);
-      onUpdate(getBannerConfig());
-    });
+  const cancelDefer = runAfterFirstPaint(() => {
+    if (cancelled) return;
+    withTimeout(getDoc(bannerDocRef), 6000, 'Banner config read')
+      .then((snapshot) => {
+        if (cancelled) return;
+        if (snapshot.exists()) {
+          const liveData = snapshot.data();
+          const cleanConfig = sanitizeBannerConfig(liveData);
+          saveBannerConfig(cleanConfig);
+          onUpdate(cleanConfig);
+        } else {
+          onUpdate(cached);
+        }
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.warn('Banner getDoc error (fallback to local cache):', error);
+        onUpdate(getBannerConfig());
+      });
+  }, 250);
 
   return () => {
     cancelled = true;
+    cancelDefer();
   };
 }
 

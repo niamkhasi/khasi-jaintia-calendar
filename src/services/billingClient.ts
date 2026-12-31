@@ -9,6 +9,7 @@
  */
 
 import { BillingProduct } from '../types/calendar';
+import { withTimeout } from '../utils/networkTimeout';
 
 export const BILLING_PRODUCTS: Record<string, BillingProduct> = {
   temporary_holiday: {
@@ -214,12 +215,16 @@ class PlayBillingService {
     }
 
     try {
-      const service = await this.getService();
+      const service = await withTimeout(this.getService(), 5000, 'Play Billing connect');
       if (!service || typeof service.listPurchases !== 'function') {
         return { restored: false, count: 0, restoredProducts: [] };
       }
 
-      const purchases = await service.listPurchases();
+      const purchases = await withTimeout<any[]>(
+        Promise.resolve(service.listPurchases()),
+        5000,
+        'Play Billing listPurchases'
+      );
       if (!Array.isArray(purchases) || purchases.length === 0) {
         return { restored: false, count: 0, restoredProducts: [] };
       }

@@ -20,6 +20,7 @@ import {
 } from './appConfigService';
 import { ENG_MONTHS, getHolidaysForDate, getHolidaysForYear } from '../data/khasiCalendarData';
 import { Holiday } from '../types/calendar';
+import { runAfterFirstPaint, withTimeout } from '../utils/networkTimeout';
 
 export interface AdminNotificationItem {
   id: string;
@@ -179,43 +180,58 @@ export function subscribeToAdminNotifications(
     return () => {};
   }
 
-  try {
-    const q = query(
-      collection(db, ADMIN_NOTIFICATIONS_COLLECTION),
-      orderBy('createdAt', 'desc'),
-      limit(1)
-    );
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-        if (snapshot.metadata.fromCache) return;
+  let cancelled = false;
+  let unsubscribeSnapshot: (() => void) | null = null;
 
-        const latestItems: AdminNotificationItem[] = snapshot.docs.map(mapAdminNotificationDoc);
-        if (latestItems.length === 0) {
-          saveCachedAdminNotifications([], false);
-          onUpdate([]);
-          return;
+  const cancelDefer = runAfterFirstPaint(() => {
+    if (cancelled) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      const q = query(
+        collection(db, ADMIN_NOTIFICATIONS_COLLECTION),
+        orderBy('createdAt', 'desc'),
+        limit(1)
+      );
+      unsubscribeSnapshot = onSnapshot(
+        q,
+        (snapshot) => {
+          if (cancelled) return;
+          if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+          if (snapshot.metadata.fromCache) return;
+
+          const latestItems: AdminNotificationItem[] = snapshot.docs.map(mapAdminNotificationDoc);
+          if (latestItems.length === 0) {
+            saveCachedAdminNotifications([], false);
+            onUpdate([]);
+            return;
+          }
+          const latest = latestItems[0];
+          const existingCache = getCachedAdminNotifications();
+          const merged = dedupeById([
+            latest,
+            ...existingCache.filter((item) => item.id !== latest.id),
+          ]).slice(0, 30);
+          saveCachedAdminNotifications(merged, false);
+          onUpdate([latest]);
+        },
+        (error) => {
+          if (cancelled) return;
+          console.warn('Admin notifications listener fallback to cache:', error);
+          onUpdate(getCachedAdminNotifications().slice(0, 1));
         }
-        const latest = latestItems[0];
-        const existingCache = getCachedAdminNotifications();
-        const merged = dedupeById([
-          latest,
-          ...existingCache.filter((item) => item.id !== latest.id),
-        ]).slice(0, 30);
-        saveCachedAdminNotifications(merged, false);
-        onUpdate([latest]);
-      },
-      (error) => {
-        console.warn('Admin notifications listener fallback to cache:', error);
-        onUpdate(getCachedAdminNotifications().slice(0, 1));
-      }
-    );
-    return unsubscribe;
-  } catch (err) {
-    console.warn('Failed to attach admin notifications listener:', err);
-    return () => {};
-  }
+      );
+    } catch (err) {
+      console.warn('Failed to attach admin notifications listener:', err);
+    }
+  }, 500);
+
+  return () => {
+    cancelled = true;
+    cancelDefer();
+    if (unsubscribeSnapshot) {
+      unsubscribeSnapshot();
+    }
+  };
 }
 
 /**
@@ -234,7 +250,7 @@ export async function fetchAdminNotifications(maxItems = 30): Promise<AdminNotif
       orderBy('createdAt', 'desc'),
       limit(maxItems)
     );
-    const snapshot = await getDocs(q);
+    const snapshot = await withTimeout(getDocs(q), 6000, 'Admin notifications read');
     const items: AdminNotificationItem[] = snapshot.docs.map(mapAdminNotificationDoc);
     saveCachedAdminNotifications(items, true);
     return items;

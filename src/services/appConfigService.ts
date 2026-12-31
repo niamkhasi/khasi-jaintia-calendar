@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { AllHolidayItem, Holiday } from '../types/calendar';
+import { withTimeout } from '../utils/networkTimeout';
 
 export const APP_CONFIG_COLLECTION = 'appConfig';
 export const APP_CONFIG_DOC_ID = 'main';
@@ -208,7 +209,7 @@ export function isValidAppConfigData(data: unknown): data is AppConfigMain {
  */
 export async function fetchAppConfigMain(): Promise<AppConfigMain | null> {
   const ref = doc(db, APP_CONFIG_COLLECTION, APP_CONFIG_DOC_ID);
-  const snap = await getDoc(ref);
+  const snap = await withTimeout(getDoc(ref), 6000, 'appConfig/main read');
   if (!snap.exists()) return null;
   const data = snap.data();
   if (!isValidAppConfigData(data)) return null;
@@ -231,11 +232,15 @@ export async function fetchLegacyHolidayCollections(): Promise<{
   holidays: AppConfigHolidayRecord[];
   deletedHolidayKeys: string[];
 }> {
-  const [allSnap, customSnap, delSnap] = await Promise.all([
-    getDocs(collection(db, ALL_HOLIDAYS_COLLECTION)),
-    getDocs(collection(db, CUSTOM_HOLIDAYS_COLLECTION)),
-    getDocs(collection(db, DELETED_HOLIDAYS_COLLECTION)),
-  ]);
+  const [allSnap, customSnap, delSnap] = await withTimeout(
+    Promise.all([
+      getDocs(collection(db, ALL_HOLIDAYS_COLLECTION)),
+      getDocs(collection(db, CUSTOM_HOLIDAYS_COLLECTION)),
+      getDocs(collection(db, DELETED_HOLIDAYS_COLLECTION)),
+    ]),
+    8000,
+    'Legacy holidays read'
+  );
 
   const rawHolidays: AppConfigHolidayRecord[] = [];
 

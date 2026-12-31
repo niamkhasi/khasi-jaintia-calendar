@@ -30,32 +30,27 @@
     <meta name="twitter:description" content="Traditional Khasi Jaintia calendar with 8-day week, 13 months of 28 days, Sngi Iew dates, holidays and market day finder." />
     <meta name="twitter:image" content="https://khasijaintiacalendar.com/khasi-jaintia-logo-2026.png?v=20261111" />
 
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2632827933421052" crossorigin="anonymous"></script>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5946003249286534" crossorigin="anonymous"></script>
-
-    <!-- Google Fonts for crisp typography -->
+    <!-- Google Fonts loaded non-blocking so slow networks never delay first paint -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    </noscript>
   </head>
-  <body class="bg-slate-100 font-sans text-slate-800 antialiased selection:bg-amber-400 selection:text-slate-950">
+  <body class="bg-[#0e2a3a] font-sans text-slate-800 antialiased selection:bg-amber-400 selection:text-slate-950">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Service Worker registration before </body>
+      // Deferred single Service Worker registration so cold start never waits on update checks
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register("/sw.js", {scope: "/"})
-            .then(function(reg) {
-              if (reg && typeof reg.update === 'function') {
-                reg.update();
-              }
-              console.log("ServiceWorker registration successful with scope:", reg.scope);
-            })
-            .catch(function(err) {
-              console.error("ServiceWorker registration failed:", err);
-            });
+          window.setTimeout(function() {
+            navigator.serviceWorker.register("/sw.js", { scope: "/" })
+              .catch(function(err) {
+                console.warn("ServiceWorker registration failed:", err);
+              });
+          }, 1500);
         });
       }
     </script>

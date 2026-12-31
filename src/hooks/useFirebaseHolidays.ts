@@ -20,6 +20,7 @@ import { Holiday, HolidayCategory, AllHolidayItem, HolidayReport } from '../type
 import { billingClient } from '../services/billingClient';
 import { holidayApprovalService, NOTIFICATIONS_UPDATED_EVENT } from '../services/holidayApprovalService';
 import { useOnlineStatus } from './useOnlineStatus';
+import { runAfterFirstPaint, withTimeout } from '../utils/networkTimeout';
 import { FIXED_HOLIDAYS, ALL_2026_TEMPLATES, getFixedOverrideId, getHolidaysForYear } from '../data/khasiCalendarData';
 import {
   AppConfigHolidayRecord,
@@ -235,10 +236,14 @@ export function useFirebaseHolidays() {
     const remaining: AllHolidayItem[] = [];
     for (const item of pending) {
       try {
-        await setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, item.id), {
-          ...item,
-          status: 'pending',
-        });
+        await withTimeout(
+          setDoc(doc(db, ALL_HOLIDAYS_COLLECTION, item.id), {
+            ...item,
+            status: 'pending',
+          }),
+          5000,
+          'Pending holiday flush'
+        );
       } catch {
         remaining.push(item);
       }
@@ -328,7 +333,6 @@ export function useFirebaseHolidays() {
 
     const loadAppConfig = async () => {
       try {
-        await flushPendingHolidays();
         const remote = await fetchAppConfigMain();
         if (cancelled) return;
 
@@ -337,6 +341,8 @@ export function useFirebaseHolidays() {
           appConfigNeedsMigrationRef.current = false;
           applyAppConfig(remote);
           setLoading(false);
+          // Flush any queued offline user submissions silently after main config loads
+          flushPendingHolidays().catch(() => {});
           return;
         }
 
@@ -353,6 +359,7 @@ export function useFirebaseHolidays() {
           deletedHolidayKeys: legacy.deletedHolidayKeys,
         };
         applyAppConfig(tempConfig);
+        flushPendingHolidays().catch(() => {});
       } catch (err: unknown) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : String(err);
@@ -365,10 +372,15 @@ export function useFirebaseHolidays() {
       }
     };
 
-    loadAppConfig();
+    const cancelDefer = runAfterFirstPaint(() => {
+      if (!cancelled) {
+        loadAppConfig();
+      }
+    }, 250);
 
     return () => {
       cancelled = true;
+      cancelDefer();
     };
   }, [isOnline, flushPendingHolidays, applyAppConfig]);
 

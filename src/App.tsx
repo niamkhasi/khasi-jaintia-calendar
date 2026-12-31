@@ -62,6 +62,7 @@ import { AndroidBuildModal } from './components/AndroidBuildModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useCalendarNotes } from './hooks/useCalendarNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { runAfterFirstPaint } from './utils/networkTimeout';
 import { useBackExitGuard } from './hooks/useBackExitGuard';
 import { ExitConfirmDialog } from './components/ExitConfirmDialog';
 import { useFirebaseHolidays, ADMIN_EMAILS } from './hooks/useFirebaseHolidays';
@@ -186,6 +187,8 @@ export default function App() {
   const [showArticles, setShowArticles] = useState<boolean>(false);
   const [showSyncedToast, setShowSyncedToast] = useState<boolean>(false);
   const [reviewNoticeToast, setReviewNoticeToast] = useState<string | null>(null);
+  const [showUpdateNotice, setShowUpdateNotice] = useState<boolean>(false);
+  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const [fireworksSettings, setFireworksSettings] = useState<FireworksSettings>(() => getFireworksSettings());
   const [fireworksReady, setFireworksReady] = useState<boolean>(() => !SHOW_FIREWORKS || hasCachedFireworksSetting());
   const [fireworksPreviewNonce, setFireworksPreviewNonce] = useState<number>(0);
@@ -583,25 +586,105 @@ export default function App() {
     setCurrentYear(y);
     setCurrentMonth(m);
 
-    // Register service worker if available
+    // Deferred background tasks after first paint so online startup never blocks calendar rendering
+    const cancelBilling = runAfterFirstPaint(() => {
+      // Google Play Billing v6: On app start, call service.listPurchases() and if purchase exists, unlock that feature
+      billingClient.checkAndRestorePurchases().then((restoreResult) => {
+        if (restoreResult.restored) {
+          setSlots(billingClient.getSlots());
+          setReviewNoticeToast(`Google Play: Restored ${restoreResult.count} purchased holiday slot(s)!`);
+          setTimeout(() => setReviewNoticeToast(null), 6000);
+        }
+      }).catch((err) => {
+        console.warn('App start purchase restore check:', err);
+      });
+    }, 1500);
+
+    // Lazy-load Google AdSense scripts ONLY after first paint when online
+    const cancelAds = runAfterFirstPaint(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const adClients = ['ca-pub-2632827933421052', 'ca-pub-5946003249286534'];
+      adClients.forEach((client) => {
+        if (document.querySelector(`script[data-kj-adsense="${client}"]`)) return;
+        const script = document.createElement('script');
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        script.setAttribute('data-kj-adsense', client);
+        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+        document.head.appendChild(script);
+      });
+    }, 2000);
+
+    // Listen for background Service Worker updates without sudden reload
+    let swMessageHandler: ((event: MessageEvent) => void) | null = null;
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' })
-        .then((reg) => console.log('App: ServiceWorker registered with scope:', reg.scope))
-        .catch((err) => console.warn('App: ServiceWorker registration error:', err));
+      swMessageHandler = (event: MessageEvent) => {
+        if (event.data && event.data.type === 'APP_UPDATE_READY') {
+          setShowUpdateNotice(true);
+        }
+      };
+      navigator.serviceWorker.addEventListener('message', swMessageHandler);
+
+      navigator.serviceWorker.getRegistration('/').then((reg) => {
+        if (!reg) return;
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          waitingWorkerRef.current = reg.waiting;
+          setShowUpdateNotice(true);
+        }
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorkerRef.current = installing;
+              setShowUpdateNotice(true);
+            }
+          });
+        });
+      }).catch(() => {});
     }
 
-    // Google Play Billing v6: On app start, call service.listPurchases() and if purchase exists, unlock that feature
-    billingClient.checkAndRestorePurchases().then((restoreResult) => {
-      if (restoreResult.restored) {
-        setSlots(billingClient.getSlots());
-        setReviewNoticeToast(`Google Play: Restored ${restoreResult.count} purchased holiday slot(s)!`);
-        setTimeout(() => setReviewNoticeToast(null), 6000);
+    return () => {
+      cancelBilling();
+      cancelAds();
+      if ('serviceWorker' in navigator && swMessageHandler) {
+        navigator.serviceWorker.removeEventListener('message', swMessageHandler);
       }
-    }).catch((err) => {
-      console.warn('App start purchase restore check:', err);
-    });
+    };
 
     // On holiday days, HolidayWishBanner stays shown at top of calendar without auto-opening the wish popup on launch
+  }, []);
+
+  const handleApplyAppUpdate = useCallback(() => {
+    setShowUpdateNotice(false);
+    if ('serviceWorker' in navigator) {
+      let reloaded = false;
+      const onControllerChange = () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+
+      const waiting = waitingWorkerRef.current;
+      if (waiting) {
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+        return;
+      }
+
+      navigator.serviceWorker.getRegistration('/').then((reg) => {
+        if (reg && reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        } else {
+          navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+          window.location.reload();
+        }
+      }).catch(() => {
+        window.location.reload();
+      });
+    } else {
+      window.location.reload();
+    }
   }, []);
 
   // Scroll active year button into view
@@ -3342,6 +3425,31 @@ export default function App() {
           customHolidays={customHolidays}
           deletedHolidayKeys={deletedHolidayKeys}
         />
+      )}
+
+      {showUpdateNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 rounded-full bg-[#0e2a3a] text-white border border-[#f1c40f]/70 shadow-xl px-3.5 py-2 text-xs font-semibold max-w-[calc(100vw-2rem)] no-print"
+        >
+          <span className="truncate">New version ready</span>
+          <button
+            type="button"
+            onClick={handleApplyAppUpdate}
+            className="shrink-0 rounded-full bg-[#f1c40f] text-slate-950 font-bold px-2.5 py-0.5 hover:bg-amber-300 transition cursor-pointer"
+          >
+            Update
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowUpdateNotice(false)}
+            aria-label="Dismiss update notice"
+            className="shrink-0 text-white/70 hover:text-white transition cursor-pointer p-0.5"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
 
       {showLeaveDialog && (
